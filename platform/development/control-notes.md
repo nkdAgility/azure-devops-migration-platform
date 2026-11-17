@@ -126,3 +126,6 @@ skills) changes only once Martin approves its exact wording.
   "Backlog Item" and "Decision" ("Custom types: Backlog Item and Decision"), replacing the
   `backlog-item` and `decision` labels. The rule wording, the workflow definition change and the
   plugin's choose-by-type storage still need Martin's approval of the exact wording.
+- Martin created the types: "Product Backlog Item" and "Decision" ("done, types created (Product
+  Backlog Item)"). The repo now offers Bug, Product Backlog Item and Decision; Task and Feature are
+  no longer offered.
