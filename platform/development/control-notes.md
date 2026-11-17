@@ -129,3 +129,9 @@ skills) changes only once Martin approves its exact wording.
 - Martin created the types: "Product Backlog Item" and "Decision" ("done, types created (Product
   Backlog Item)"). The repo now offers Bug, Product Backlog Item and Decision; Task and Feature are
   no longer offered.
+- **Decision:** Martin approved the Issue Type wording ("Approved"): a Product Backlog Item is an
+  issue whose Issue Type is Product Backlog Item; a Decision is an issue whose Issue Type is
+  Decision, holding no state; the workflow storage chooses work by Issue Type; every label check
+  becomes a type check; the `backlog-item` and `decision` labels go once every open issue is typed.
+  **Bugs flow the same way** as Product Backlog Items ("Bugs flow the same way"). CONTROL-ADMT was
+  told to do the same ("and tell CONTROL-ADMT to do the same").
