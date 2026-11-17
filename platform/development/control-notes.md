@@ -135,3 +135,7 @@ skills) changes only once Martin approves its exact wording.
   becomes a type check; the `backlog-item` and `decision` labels go once every open issue is typed.
   **Bugs flow the same way** as Product Backlog Items ("Bugs flow the same way"). CONTROL-ADMT was
   told to do the same ("and tell CONTROL-ADMT to do the same").
+- Built: plugin bf6f9cf (storage.workTypes, Control: CONTROL-ADMP) and this repo 52305fe8 (the
+  definition, templates, skills, workflows and consent-policy choose by Issue Type). All 78 open
+  issues typed (62 Product Backlog Item, 16 Decision) and their backlog-item / decision labels
+  removed. The labels themselves still exist on closed issues.
