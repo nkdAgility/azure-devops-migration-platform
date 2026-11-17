@@ -115,3 +115,14 @@ skills) changes only once Martin approves its exact wording.
   205, 209, 210, 211, 214, 216, 217, 218 and 219 moved to `blocked` with their assessment comments.
   Decision #221 (what TFS "export comments" means: System.History mapping or an exemption) was
   raised for #217.
+
+## 2026-11-17
+
+- Martin set every open issue's GitHub Status to Backlog, except the ones being worked on ("mark all
+  of my item as backlog, except for the ones we are currently working on"): 76 set; #169 (PR #222)
+  and #175 (branch) left. CONTROL-ADMT was asked to do the same ("And tell CONTROL-ADMT to do the
+  same").
+- **Decision:** work kinds become custom GitHub Issue Types in the nkdAgility organisation,
+  "Backlog Item" and "Decision" ("Custom types: Backlog Item and Decision"), replacing the
+  `backlog-item` and `decision` labels. The rule wording, the workflow definition change and the
+  plugin's choose-by-type storage still need Martin's approval of the exact wording.
