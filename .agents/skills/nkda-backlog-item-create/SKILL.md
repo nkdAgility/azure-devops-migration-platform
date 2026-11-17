@@ -40,24 +40,24 @@ For each candidate, run `gh issue list --state all --search "<key terms> in:titl
   - **azure-devops-migration-tools mapping rows:** fill these in where an equivalent exists.
   - **Links:** add `Depends on` links to other drafts by slug. They are resolved to numbers at create time.
   - Leave the *Pre-start assessment* and *Definition of Done* sections unchecked.
-  - Labels: `backlog-item` and `needs-assessment`.
-- **Decision:** use this for any gap that needs a ruling before work can start, such as a scope choice, a Constitution exemption, or a choice between approaches. Label it `decision`. Link it from the Backlog Items it blocks.
+  - Issue Type: *Product Backlog Item* (a defect: *Bug*, which flows the same way). Label: `needs-assessment`.
+- **Decision:** use this for any gap that needs a ruling before work can start, such as a scope choice, a Constitution exemption, or a choice between approaches. Its Issue Type is *Decision*; it carries no state label. Link it from the Backlog Items it blocks.
 - **Language:** never use the word "Epic". Call the work items "Backlog Items".
 
 ### 4. Write `index.json`
 
 ```json
-{ "items": [ { "slug": "", "type": "backlog-item|decision", "title": "", "file": "", "parent": null,
+{ "items": [ { "slug": "", "type": "Product Backlog Item|Bug|Decision", "title": "", "file": "", "parent": null,
   "dependsOn": [], "blocks": [], "labels": [], "likelyTooBig": false, "duplicateOf": null, "number": null } ] }
 ```
 
 ### 5. Create the issues (create mode only)
 
 1. Create the issues in dependency order: parents first, then Decisions, then the items that depend on them.
-2. For each item, run `gh issue create --title ... --body-file <file> --label <labels> [--parent <n>]`.
+2. For each item, run `gh issue create --title ... --body-file <file> --type "<type>" [--label needs-assessment] [--parent <n>]`. A Decision gets no label.
 3. Write each new number back into `index.json`.
 4. Edit the bodies to replace slug references with `#<number>`, using `gh issue edit <n> --body-file`.
-5. Make sure each label exists before you use it. If it does not, run `gh label create <name> --force` with these colours: `backlog-item` 0E8A16, `needs-assessment` FBCA04, `ready` 1D76DB, `blocked` B60205, `broken-down` 5319E7, `decision` D93F0B.
+5. Make sure each label exists before you use it. If it does not, run `gh label create <name> --force` with these colours: `needs-assessment` FBCA04, `ready` 1D76DB, `blocked` B60205, `broken-down` 5319E7. Issue Types are the organisation's and are never created here.
 
 ### 6. Report
 

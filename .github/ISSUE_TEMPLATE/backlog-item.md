@@ -1,8 +1,9 @@
 ---
-name: Backlog Item
+name: Product Backlog Item
 about: A unit of work. It is assessed pre-start for readiness and size, and broken into sub-issues if it is too big.
 title: ""
-labels: ["backlog-item", "needs-assessment"]
+type: "Product Backlog Item"
+labels: ["needs-assessment"]
 ---
 
 ## Outcome

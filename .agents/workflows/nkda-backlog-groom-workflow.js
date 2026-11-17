@@ -90,8 +90,9 @@ if (Array.isArray(opts.issues) && opts.issues.length) {
   queue = opts.issues.map(n => ({ number: n, title: `#${n}` }))
 } else {
   const listed = await agent(
-    `Return EVERY open issue that has both the needs-assessment and backlog-item labels, paginating until exhausted:
-  gh api --paginate "repos/{owner}/{repo}/issues?state=open&labels=needs-assessment,backlog-item&per_page=100" --jq '.[] | select(.pull_request == null) | {number, title}'
+    `Return EVERY open issue labelled needs-assessment whose Issue Type is Product Backlog Item or Bug:
+  gh issue list --state open --label needs-assessment --type "Product Backlog Item" --limit 1000 --json number,title
+  gh issue list --state open --label needs-assessment --type Bug --limit 1000 --json number,title
 Return every issue as {number, title}, and set total to the count. Read-only.`,
     { label: 'select:needs-assessment', phase: 'Select', schema: LIST_SCHEMA, effort: 'low' })
   queue = listed?.issues ?? []

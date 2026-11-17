@@ -68,7 +68,7 @@ const VERIFY_SCHEMA = {
   required: ['prNumber', 'agreesWithReport', 'discrepancies', 'unmetCriteria', 'verifiedConfidence', 'reason'],
 }
 
-const ELIGIBILITY = `An item is eligible only if ALL hold: the issue is OPEN; it has labels backlog-item and ready; it has none of blocked, broken-down, in-progress; and every "Depends on" issue is closed as completed AND its delivering PR is merged into main (check mergedAt and baseRefName=main, not just the issue state).`
+const ELIGIBILITY = `An item is eligible only if ALL hold: the issue is OPEN; its Issue Type is Product Backlog Item or Bug and it has the label ready; it has none of blocked, broken-down, in-progress; and every "Depends on" issue is closed as completed AND its delivering PR is merged into main (check mergedAt and baseRefName=main, not just the issue state).`
 
 // ── Select ────────────────────────────────────────────────────────────────
 phase('Select')
@@ -77,7 +77,7 @@ const selected = await agent(
 
 ${Array.isArray(opts.issues) && opts.issues.length
   ? `Candidates: exactly these issues: ${opts.issues.map(n => '#' + n).join(', ')}. Load each with gh issue view <n> --json number,title,state,labels,body — explicitly listed issues must still pass every eligibility rule (closed issues are NOT eligible, even if still labelled ready).`
-  : 'Candidates: every open issue labelled ready and backlog-item: gh api --paginate "repos/{owner}/{repo}/issues?state=open&labels=ready,backlog-item&per_page=100".'}
+  : 'Candidates: every open issue labelled ready whose Issue Type is Product Backlog Item or Bug: gh issue list --state open --label ready --type "Product Backlog Item" --limit 500 --json number,title,labels,body, then the same with --type Bug.'}
 
 ${ELIGIBILITY}
 For each candidate set eligible and reason. areas = code areas it will touch: top-level src/ or tests/ projects plus shared files (README.md, docs/configuration-reference.md, .agents/10-contracts/routing-catalog.yaml, Directory.Packages.props, .github/workflows/*). Use the latest pre-start assessment comment if it lists them. Order oldest first unless labelled priority/high.`,

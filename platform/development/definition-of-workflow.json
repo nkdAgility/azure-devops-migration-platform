@@ -3,7 +3,7 @@
     "kind": "github-issue",
     "repo": "nkdAgility/azure-devops-migration-platform",
     "labelPrefix": "",
-    "workLabel": "backlog-item",
+    "workTypes": ["Product Backlog Item", "Bug"],
     "read": ["body", "comments", "pr"],
     "statusMarker": "<!-- nkda-status -->"
   },

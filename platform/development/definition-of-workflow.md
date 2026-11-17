@@ -7,15 +7,16 @@ is in `definition-of-workflow.json` beside this file.
 
 ## 1. Unit of value
 
-A **Backlog Item**: a GitHub issue in nkdAgility/azure-devops-migration-platform, labelled
-`backlog-item`, made from `.github/ISSUE_TEMPLATE/backlog-item.md`. Each item states:
+A **Product Backlog Item**: a GitHub issue in nkdAgility/azure-devops-migration-platform whose Issue
+Type is *Product Backlog Item*, made from `.github/ISSUE_TEMPLATE/backlog-item.md`. An issue whose
+Issue Type is *Bug* flows the same way. Each item states:
 
 - one outcome an operator can use;
 - at most 5 testable acceptance criteria;
 - its connectors, phases and agent placement (net481 `TfsMigrationAgent` or net10 `MigrationAgent`);
 - its azure-devops-migration-tools (ADMT) equivalent.
 
-A question that needs a ruling is a **Decision** issue (label `decision`). It is not work and holds
+A question that needs a ruling is an issue whose Issue Type is *Decision*. It is not work and holds
 no state.
 
 ## 2. Started and finished

@@ -2,7 +2,7 @@
 name: Decision
 about: A question the maintainer must rule on before work can proceed (scope, Constitution exemption, approach)
 title: "[Decision] "
-labels: ["decision"]
+type: "Decision"
 ---
 
 ## Question

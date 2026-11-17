@@ -19,7 +19,7 @@ Apply §2 of `.agents/20-guardrails/workflow/backlog-item-workflow.md` to a sing
 An issue number. Load it with:
 
 ```
-gh issue view <n> --json number,title,body,labels,state,comments
+gh issue view <n> --json number,title,body,labels,state,comments,issueType
 ```
 
 To list existing sub-issues, run:
@@ -34,10 +34,9 @@ gh api repos/{owner}/{repo}/issues/<n>/sub_issues
 
 | Condition | Verdict |
 | --- | --- |
-| The issue does **not** have the `backlog-item` label (this applies to explicitly supplied numbers too) | `skip`, and do not comment on or label the issue. It is outside the standing authorisation's scope. |
+| The issue's Issue Type is **not** *Product Backlog Item* or *Bug* (this applies to explicitly supplied numbers too; read it with `--json issueType`) | `skip`, and do not comment on or label the issue. It is outside the standing authorisation's scope. |
 | The issue is closed | `skip` |
 | The issue has the `broken-down` label | `skip`. It is a parent; assess its sub-issues instead. |
-| The issue has the `decision` label | `skip` |
 | The issue has the `in-progress` label | `skip`. A delivery owns it. |
 
 ### 2. Ready? (§2.1)
