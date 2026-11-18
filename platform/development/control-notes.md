@@ -146,3 +146,6 @@ skills) changes only once Martin approves its exact wording.
   the backlog by setting every open issue's Status to Backlog ("You fukcing chose to put them in
   theere"). GitHub's API cannot clear an issue's Status (setIssueStatus needs a status id), so they
   are still set. Where Decisions go instead is not yet decided.
+- **Martin:** "The only think that goes in the fukcing backlog are fukcing wsork that needs done."
+  The 16 Decision issues were 15 open questions Claude had raised for him and #192 (ruled; in
+  ADR-0035). Martin: "Yes, delete them". Deleted.
