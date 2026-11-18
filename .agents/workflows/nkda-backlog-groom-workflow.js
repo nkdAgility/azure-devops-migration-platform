@@ -1,11 +1,11 @@
 export const meta = {
   name: 'nkda-backlog-groom-workflow',
-  description: 'Pre-start assess every needs-assessment Backlog Item; report verdicts, or (apply) label, raise Decisions, and break too-big items into sub-issues, recursing into new slices.',
+  description: 'Pre-start assess every needs-assessment Backlog Item; report verdicts, or (apply) label, list questions for Martin, and break too-big items into sub-issues, recursing into new slices.',
   whenToUse: 'Before delivery, to make sure every Backlog Item is ready and right-sized. args: { mode: "report" | "apply", issues?: number[], maxDepth?: number }',
   phases: [
     { title: 'Select',  detail: 'List open needs-assessment Backlog Items (or the issues passed in args)' },
     { title: 'Assess',  detail: 'Execute skill: .agents/skills/nkda-backlog-item-prestart/SKILL.md (assess mode), one agent per item' },
-    { title: 'Apply',   detail: 'Execute the same skill in apply mode: labels, Decisions, sub-issues (apply mode only)' },
+    { title: 'Apply',   detail: 'Execute the same skill in apply mode: labels and sub-issues (apply mode only); questions go to Martin, never into issues' },
     { title: 'Report',  detail: 'Write analysis/backlog/groom-report.md' },
   ],
 }
@@ -34,8 +34,8 @@ const PRESTART_SCHEMA = {
     issue:   { type: 'number' },
     verdict: { type: 'string', enum: ['ready', 'blocked', 'too-big', 'skip'] },
     reasons: { type: 'array', items: { type: 'string' } },
-    proposedDecisions: { type: 'array', items: { type: 'object', properties: {
-      title: { type: 'string' }, question: { type: 'string' } }, required: ['title', 'question'] } },
+    questionsForMartin: { type: 'array', items: { type: 'object', properties: {
+      question: { type: 'string' }, why: { type: 'string' } }, required: ['question'] } },
     slices: { type: 'array', items: { type: 'object', properties: {
       title: { type: 'string' }, acceptanceCriteria: { type: 'array', items: { type: 'string' } },
       likelyTooBig: { type: 'boolean' },
@@ -58,7 +58,7 @@ const prestartPrompt = (n, m) => `Read and execute the skill exactly as document
 Issue: #${n}
 Mode: ${m}
 ${m === 'apply'
-  ? 'Apply mode. Before ANY GitHub mutation, verify the standing authorisation is in effect: `git show origin/main:.agents/10-contracts/consent-policy.yaml` must contain standing_authorisations.backlog-automation. If it does not (for example, still on an unmerged branch), make NO changes and return applied=false with reason "standing authorisation not in effect on main; needs operator approval". When it is in effect: create sub-issues with gh issue create --parent, keep the parent open labelled broken-down, and return createdIssues with the numbers of every issue you created (slices and Decisions).'
+  ? 'Apply mode. Before ANY GitHub mutation, verify the standing authorisation is in effect: `git show origin/main:.agents/10-contracts/consent-policy.yaml` must contain standing_authorisations.backlog-automation. If it does not (for example, still on an unmerged branch), make NO changes and return applied=false with reason "standing authorisation not in effect on main; needs operator approval". When it is in effect: create sub-issues with gh issue create --parent, keep the parent open labelled broken-down, and return createdIssues with the numbers of every slice you created. Never create an issue for a question.'
   : 'Assess mode: read-only. Do NOT modify GitHub.'}
 Return the skill's output schema.`
 
@@ -149,7 +149,7 @@ await agent(
 
 Sections:
 1. Summary counts by verdict.
-2. Decisions needed from the operator (every proposedDecisions entry, with its issue).
+2. Questions for Martin, to be asked in chat (every questionsForMartin entry, with its issue). Never raise an issue for one.
 3. Ready items (issue, title, areas).
 4. Blocked items with reasons.
 5. Too-big items with their slices and any dropped criteria${mode === 'report' ? ' (PROPOSED — not created; run with mode "apply" to create)' : ' (created sub-issue numbers)'}.
@@ -164,6 +164,6 @@ return {
   ready:   results.filter(r => r.verdict === 'ready').map(r => r.issue),
   blocked: results.filter(r => r.verdict === 'blocked').map(r => ({ issue: r.issue, reasons: r.reasons })),
   tooBig:  results.filter(r => r.verdict === 'too-big').map(r => ({ issue: r.issue, slices: (r.createdIssues ?? r.slices?.map(s => s.title)) })),
-  decisionsNeeded: results.flatMap(r => (r.proposedDecisions ?? []).map(d => ({ issue: r.issue, ...d }))),
+  questionsForMartin: results.flatMap(r => (r.questionsForMartin ?? []).map(q => ({ issue: r.issue, ...q }))),
   reportPath: 'analysis/backlog/groom-report.md',
 }

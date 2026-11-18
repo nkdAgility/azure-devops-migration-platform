@@ -24,7 +24,7 @@ standing_authorisations:
         - ".agents/skills/nkda-backlog-item-create"
         - ".agents/skills/nkda-backlog-item-prestart"
     permits:
-      - "Create, label, assign (claim with in-progress), comment on, and add sub-issues to Backlog Items and Decisions (never close a parent; never edit issues outside the run; only issues whose Issue Type is Product Backlog Item, Bug or Decision)"
+      - "Create, label, assign (claim with in-progress), comment on, and add sub-issues to Backlog Items (never close a parent; never edit issues outside the run; never create an issue for a question; only issues whose Issue Type is Product Backlog Item or Bug)"
       - "Commit, push a backlog/<issue>-* branch, and open a PR for the Backlog Item being delivered (overrides Constitution rule 11 for this scope only)"
       - "Enable auto-merge only when the gate computed by the workflow passes: independent verifier confidence >= 90%, every completion step passed, no unmet acceptance criteria; otherwise disable it"
       - "Create and delete adpe2e-<run-id>-* projects in the live test organisations per .agents/20-guardrails/workflow/live-test-environment.md"

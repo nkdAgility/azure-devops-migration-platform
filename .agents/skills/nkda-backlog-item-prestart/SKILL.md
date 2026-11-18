@@ -1,6 +1,6 @@
 ---
 name: nkda-backlog-item-prestart
-description: Runs the pre-start assessment on one Backlog Item — checks it is ready and right-sized, raises Decisions for open questions, and when too big breaks it into vertical-slice sub-issues (keeping the parent open, labelled broken-down). Assess mode proposes; apply mode updates GitHub.
+description: Runs the pre-start assessment on one Backlog Item — checks it is ready and right-sized, returns open questions to be asked of Martin in chat (never as issues), and when too big breaks it into vertical-slice sub-issues (keeping the parent open, labelled broken-down). Assess mode proposes; apply mode updates GitHub.
 ---
 
 # Skill: Backlog Item Pre-start Assessment
@@ -12,7 +12,7 @@ Apply §2 of `.agents/20-guardrails/workflow/backlog-item-workflow.md` to a sing
 | Mode | Effect |
 | --- | --- |
 | **assess** (default) | Read-only. Returns a verdict and, when the item is too big, the proposed sub-issue drafts. |
-| **apply** | Carries out the verdict on GitHub: comments, labels, Decision issues, and sub-issues. Requires operator approval in this session, or the standing authorisation in `.agents/10-contracts/consent-policy.yaml`. |
+| **apply** | Carries out the verdict on GitHub: comments, labels, and sub-issues. It never creates an issue for a question. Requires operator approval in this session, or the standing authorisation in `.agents/10-contracts/consent-policy.yaml`. |
 
 ## Input
 
@@ -44,7 +44,7 @@ gh api repos/{owner}/{repo}/issues/<n>/sub_issues
 Check each of the following and record pass or fail with a reason:
 
 - **Outcome and criteria:** the outcome is stated, and the acceptance criteria are present and testable.
-- **Open questions:** none remain. Look for questions in the body and comments, such as "TBD", "?", or "decide". Each open question that needs a ruling becomes a proposed Decision issue.
+- **Open questions:** none remain. Look for questions in the body and comments, such as "TBD", "?", or "decide". Each open question that needs Martin's answer goes in `questionsForMartin`, to be asked in chat. Never raise an issue for it.
 - **Scope:** the connectors and phases are named, and the azure-devops-migration-tools mapping is present, or marked N/A if none exists.
 - **Agent placement:** verify it against the code, not the docs, because the architecture docs have been wrong about this. Check:
   - `src/*/*.csproj` TargetFrameworks
@@ -79,7 +79,7 @@ Estimate against the codebase, not against the issue text alone.
 | Verdict | When |
 | --- | --- |
 | `ready` | Every check in steps 2 and 3 passes |
-| `blocked` | Any check in step 2 fails. List the reasons and the proposed Decisions. |
+| `blocked` | Any check in step 2 fails. List the reasons and the questions for Martin. |
 | `too-big` | The item is ready, but any check in step 3 fails |
 
 ### 5. Break down (only when the verdict is `too-big`)
@@ -107,7 +107,7 @@ Each verdict **replaces** the previous verdict labels. An item never carries bot
 | Verdict | Actions |
 | --- | --- |
 | `ready` | 1. Post the comment.<br>2. Add `ready`.<br>3. Remove `needs-assessment` and `blocked`. |
-| `blocked` | 1. Find the Decision issues already linked from this item (its body, comments and `Decisions:` line). Reuse them, and create only the Decisions that are not already linked, using `nkda-backlog-item-create`.<br>2. Post the comment with links to all of them.<br>3. Add `blocked`.<br>4. Remove `needs-assessment` and `ready`. |
+| `blocked` | 1. Post the comment, listing what is missing and the questions for Martin.<br>2. Add the `blocked` tag and remove `ready`; the item keeps its state, `needs-assessment`.<br>3. Return the questions in `questionsForMartin`, so they are asked of him in chat. Never create an issue for them. |
 | `too-big` | 1. Create the slices using `nkda-backlog-item-create` in create mode with `--parent <n>`, reusing any existing sub-issues. Each slice is labelled `needs-assessment`.<br>2. Post the comment with `Broken down into #a, #b, #c`, the coverage map, and one line for each slice: `- #a: value: <what an operator gets>; REST -> REST: scenarios/<file>.json; Object Model -> REST: scenarios/<file>.json` (for a preparing slice, `prepares: <why shipping together would fail>` in place of `value:`).<br>3. Add `broken-down`.<br>4. Remove `needs-assessment`, `ready` and `blocked`.<br>5. **Leave the parent open.** |
 
 ## Output schema (returned when called from a workflow)
@@ -115,7 +115,7 @@ Each verdict **replaces** the previous verdict labels. An item never carries bot
 ```json
 { "issue": 0, "verdict": "ready|blocked|too-big|skip", "reasons": [],
   "checks": [ { "name": "", "pass": true, "reason": "" } ],
-  "proposedDecisions": [ { "title": "", "question": "" } ],
+  "questionsForMartin": [ { "question": "", "why": "" } ],
   "slices": [ { "title": "", "acceptanceCriteria": [], "connectors": [], "phases": [], "dependsOnSlices": [], "likelyTooBig": false,
                 "operatorValue": "", "shipsAlone": true, "preparesBecause": "", "liveScenarios": { "restToRest": "", "objectModelToRest": "" } } ],
   "coverage": [ { "criterion": "", "slices": [] } ],

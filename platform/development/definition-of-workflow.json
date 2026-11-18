@@ -10,6 +10,9 @@
   "initialState": "needs-assessment",
   "inProgress": ["in-progress"],
   "wipLimit": 1,
+  "holds": [
+    { "label": "blocked", "message": "waiting on Martin's answer to a question asked in chat" }
+  ],
   "pullOrder": "priority/high first, then oldest first. Never two items touching the same code area at once.",
   "work": {
     "needs-assessment": { "tool": "nkda-backlog-item-prestart", "choosesShift": true },
@@ -27,28 +30,12 @@
       ]
     },
     {
-      "name": "Blocked",
-      "from": "needs-assessment",
-      "to": "blocked",
-      "checks": [
-        { "type": "pattern", "pattern": "(?i)decision[^\\n]*#\\d+", "message": "no linked Decision issue for the open question" }
-      ]
-    },
-    {
       "name": "BrokenDown",
       "from": "needs-assessment",
       "to": "broken-down",
       "checks": [
         { "type": "pattern", "pattern": "(?i)broken down into\\s*#\\d+", "message": "no sub-issues listed" },
         { "type": "pattern", "pattern": "(?ms)\\A(?!.*^- #\\d+(?![^\\n]*: (value|prepares): [^;\\n]+; REST\\s*(->|→)\\s*REST: scenarios/\\S+\\.json; Object Model\\s*(->|→)\\s*REST: scenarios/\\S+\\.json)).*^- #\\d+: (value|prepares): ", "message": "a slice does not name the value it ships (or, for a preparing slice, why shipping together would fail) and its own two live end-to-end scenarios" }
-      ]
-    },
-    {
-      "name": "Unblocked",
-      "from": "blocked",
-      "to": "needs-assessment",
-      "checks": [
-        { "type": "pattern", "pattern": "(?i)decision[^\\n]*#\\d+[^\\n]*ruled", "message": "the linked Decision is not recorded as ruled" }
       ]
     },
     {

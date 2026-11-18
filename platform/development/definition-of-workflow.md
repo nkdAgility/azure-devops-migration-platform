@@ -16,8 +16,10 @@ Issue Type is *Bug* flows the same way. Each item states:
 - its connectors, phases and agent placement (net481 `TfsMigrationAgent` or net10 `MigrationAgent`);
 - its azure-devops-migration-tools (ADMT) equivalent.
 
-A question that needs a ruling is an issue whose Issue Type is *Decision*. It is not work and holds
-no state.
+The backlog holds only work that needs to be done. When an item can't go ahead without Martin's
+answer, the session asks him in chat and tags the item `blocked`, keeping its state. His answer is
+recorded in the repo: an ADR when it is architectural, otherwise the notes file. The tag is then
+removed and the item is assessed again.
 
 ## 2. Started and finished
 
@@ -32,9 +34,7 @@ no state.
 | State (label) | Moves to | Expected before it moves |
 |---|---|---|
 | `needs-assessment` (new item) | `ready` | The pre-start assessment is recorded as a comment and passes: the outcome and criteria are clear; no open questions remain; connectors, phases, agent placement and the ADMT equivalent are identified; dependencies are done; one PR, one concern, at most 5 criteria, independently shippable, about 2 days or less; and a live scenario is named for each of the two end-to-end paths (REST → REST and Object Model → REST). |
-| `needs-assessment` | `blocked` | An open question is raised as a linked Decision issue. |
 | `needs-assessment` | `broken-down` | Vertical-slice sub-issues exist (`gh issue create --parent`) and every acceptance criterion is covered by one of them. Each slice is a complete vertical slice: on its own it can be shipped to production and gives an operator value, and the breakdown names that value and the slice's own two live end-to-end scenarios. A split by layer or by phase is not a breakdown. A slice that only prepares for another is allowed only when shipping them together would fail, and the breakdown writes that reason on it. |
-| `blocked` | `needs-assessment` | Every linked Decision is ruled. The item is then assessed again. |
 | `ready` | `in-progress` | Every dependency is closed and its PR is merged to `main`; the item touches no code area of another item in progress; the worker is assigned. |
 | `in-progress` | closed | The PR closes the issue and is merged, and its completion report shows the three levels below. |
 | `broken-down` | closed | Every sub-issue is closed, each criterion is met or dropped with a reason, a final live end-to-end migration of the whole outcome passes, and the README parity table and module matrix reflect it. |
@@ -71,7 +71,7 @@ features.*
 
 ## 4. Who does what
 
-- **Martin:** rules Decisions, consents to Class C changes, and merges any PR whose independent
+- **Martin:** answers the questions asked in chat, consents to Class C changes, and merges any PR whose independent
   verification is below 90% confidence or has a failed step.
 - **Manager session:** only coordinates. It assigns ready items to workers and checks in on every
   running worker at least every 20 minutes.

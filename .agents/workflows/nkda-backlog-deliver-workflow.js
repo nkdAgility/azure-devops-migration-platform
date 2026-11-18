@@ -48,7 +48,7 @@ const DELIVER_SCHEMA = {
     confidence: { type: 'number' },
     weakestEvidence: { type: 'string' },
     notDone:    { type: 'array', items: { type: 'string' } },
-    decisionsRaised: { type: 'array', items: { type: 'number' } },
+    questionsForMartin: { type: 'array', items: { type: 'string' } },
     cleanup:    { type: 'string' },
     summary:    { type: 'string' },
   },
@@ -100,7 +100,7 @@ Authorisation: standing authorisation "backlog-automation" (.agents/10-contracts
 3. Branch backlog/${item.number}-<short-slug> from up-to-date origin/main.
 4. Live environment per .agents/20-guardrails/workflow/live-test-environment.md: Entra token used as the PAT (AZDEVOPS_SYSTEM_TEST_PAT, and SOURCE_PAT/TARGET_PAT for per-run copies), set for your test processes only and never printed or written; organisations and run id ${runId}. Preflight first; on failure stop with outcome=blocked ("live environment unavailable"). Per-run scenario copies must have every endpoint rewritten and the resolved config validated before running.
 5. Implement test-first per .agents/20-guardrails/workflow/test-first-workflow.md (RED → GREEN → REFACTOR). Follow the repo routing (CLAUDE.md).${DRY ? '\n   DRY RUN: do NOT implement. Stop after step 4, clean up, and return outcome=blocked with summary "dry run".' : ''}
-6. If a question needs the operator: raise or reuse a Decision via .agents/skills/nkda-backlog-item-create/SKILL.md, set the item's labels to blocked (removing ready), clean up, and return outcome=blocked with decisionsRaised.
+6. If a question needs Martin's answer: never raise an issue for it. Add the blocked tag (the item keeps its state), clean up, and return outcome=blocked with the question in questionsForMartin, to be asked in chat.
 7. Run the completion protocol (.agents/20-guardrails/workflow/completion-protocol.md §A steps 0–6), every step, recording evidence per step. Run every test command with a hard timeout. Write the session evidence file (definition-of-done.md §9).
 8. Commit (end messages with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"), push, and open the PR with the template filled in (completion report §B), "Closes #${item.number}", ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". If any step failed or is blocked, open it as a DRAFT and return outcome=pr-draft. Never enable auto-merge yourself.
 9. Clean up (step 6): only adpe2e-${runId}-* resources, your storage folder, scratch files and stray processes.
@@ -171,7 +171,7 @@ while (pending.length || running.size) {
 phase('Report')
 await agent(
   `Write analysis/backlog/deliver-report.md for delivery run ${RUN}.
-Sections: 1. Summary (PR opened + auto-merge enabled/disabled with reason, draft PRs, blocked, failed, not ready). 2. Decisions waiting for the operator. 3. Per item: issue, PR, self-assessed vs verified confidence, discrepancies, not-done list, cleanup. 4. Skipped as ineligible: ${JSON.stringify(skipped.map(s => ({ issue: s.number, reason: s.reason })))}. 5. Next steps.
+Sections: 1. Summary (PR opened + auto-merge enabled/disabled with reason, draft PRs, blocked, failed, not ready). 2. Questions for Martin, to be asked in chat. 3. Per item: issue, PR, self-assessed vs verified confidence, discrepancies, not-done list, cleanup. 4. Skipped as ineligible: ${JSON.stringify(skipped.map(s => ({ issue: s.number, reason: s.reason })))}. 5. Next steps.
 Results:
 ${JSON.stringify(results, null, 2)}`,
   { label: 'report:deliver', phase: 'Report', effort: 'low' })
@@ -180,7 +180,7 @@ return {
   runId: RUN,
   delivered: results.filter(r => r?.outcome === 'pr-opened').map(r => ({ issue: r.issue, pr: r.prNumber, autoMerge: r.autoMerge, verifiedConfidence: r.verify?.verifiedConfidence })),
   drafts:    results.filter(r => r?.outcome === 'pr-draft').map(r => ({ issue: r.issue, pr: r.prNumber, summary: r.summary })),
-  blocked:   results.filter(r => r?.outcome === 'blocked').map(r => ({ issue: r.issue, summary: r.summary, decisions: r.decisionsRaised })),
+  blocked:   results.filter(r => r?.outcome === 'blocked').map(r => ({ issue: r.issue, summary: r.summary, questionsForMartin: r.questionsForMartin })),
   failed:    results.filter(r => r?.outcome === 'failed' || r?.outcome === 'not-ready').map(r => ({ issue: r.issue, outcome: r.outcome, summary: r.summary })),
   leftForLater: eligible.slice(MAX).map(i => i.number),
   reportPath: 'analysis/backlog/deliver-report.md',

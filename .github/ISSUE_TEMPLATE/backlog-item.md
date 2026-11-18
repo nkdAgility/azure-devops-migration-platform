@@ -39,7 +39,6 @@ labels: ["needs-assessment"]
 ## Links
 
 - Depends on:
-- Decisions:
 - Spec: <!-- specs/NNN-name/, if any -->
 
 ## Live end-to-end proof
@@ -60,7 +59,7 @@ labels: ["needs-assessment"]
 
 **Ready?**
 - [ ] Outcome and acceptance criteria are clear and testable
-- [ ] No open questions. Any that existed are raised as Decisions and ruled.
+- [ ] No open questions. Any that existed were asked of Martin and his answer is recorded in the repo.
 - [ ] Connectors, phases, agent placement (net481 TfsMigrationAgent vs net10 MigrationAgent) and the Migration Tools equivalent are identified
 - [ ] Dependencies are done
 
@@ -71,7 +70,7 @@ labels: ["needs-assessment"]
 - [ ] Independently testable and shippable
 - [ ] No more than about 2 days of effort
 
-**Result:** ready / blocked (link Decision) / broken down into #, #, #
+**Result:** ready / blocked (the questions asked of Martin) / broken down into #, #, #
 
 <!-- If broken down:
      1. Create vertical-slice sub-issues with `gh issue create --parent <this>`.

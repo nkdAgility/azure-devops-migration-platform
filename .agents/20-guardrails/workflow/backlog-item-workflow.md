@@ -38,11 +38,11 @@ Assess every Backlog Item before work starts. Record the result as a comment on 
 ### 2.1 Ready?
 
 - [ ] **Outcome:** the issue states the outcome for an operator, and every acceptance criterion is testable.
-- [ ] **Open questions:** none remain. Any open question goes into a linked Decision issue, and the item is **Blocked** until that Decision is ruled.
+- [ ] **Open questions:** none remain. An open question is asked of Martin in chat, never raised as an issue; the item is tagged `blocked`, keeping its state, until his answer is recorded in the repo (an ADR when it is architectural, otherwise the notes file).
 - [ ] **Scope:** the connectors, phases and agent placement (net481 `TfsMigrationAgent` vs net10 `MigrationAgent`) are named, and the azure-devops-migration-tools equivalent is identified where one exists.
 - [ ] **Dependencies:** every dependency is closed as completed, **and** its PR is merged into `main`.
 
-If any check fails, the item is **not ready**. Fix the issue text or raise a Decision; do not start.
+If any check fails, the item is **not ready**. Fix the issue text or ask Martin; do not start.
 
 ### 2.2 Right-sized?
 
@@ -61,7 +61,7 @@ Each verdict replaces the previous verdict label. An item never carries `ready` 
 | Result | Labels after assessment |
 | --- | --- |
 | Ready and right-sized | add `ready`; remove `needs-assessment` and `blocked` |
-| Not ready | add `blocked`; remove `needs-assessment` and `ready`. Link the Decision issue, or say what is missing. |
+| Not ready | add the `blocked` tag and remove `ready`; the item stays `needs-assessment`. Say what is missing, and list the questions for Martin. |
 | Too big | add `broken-down`; remove `needs-assessment`, `ready` and `blocked`. Break it down as described in §2.4. |
 
 ### 2.4 Breaking down

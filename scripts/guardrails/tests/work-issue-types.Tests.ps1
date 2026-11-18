@@ -30,11 +30,6 @@ Describe 'Work is chosen by Issue Type' {
         $t | Should -Match '(?m)^type:\s*"?Product Backlog Item"?\s*$'
         $t | Should -Not -Match 'labels:[^\n]*backlog-item'
     }
-    It 'the Decision template sets the type Decision and no decision label' {
-        $t = Read-RepoFile '.github/ISSUE_TEMPLATE/decision.md'
-        $t | Should -Match '(?m)^type:\s*"?Decision"?\s*$'
-        $t | Should -Not -Match 'labels:[^\n]*decision'
-    }
     It '<Path> checks no backlog-item or decision label' -ForEach $script:surfaces {
         $text = Read-RepoFile $Path
         $text | Should -Not -Match '(?i)(label(l?ed|s)?|--label)[^\n]{0,40}\bbacklog-item\b(?!\.md)'
