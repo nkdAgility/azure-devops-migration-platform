@@ -139,3 +139,10 @@ skills) changes only once Martin approves its exact wording.
   definition, templates, skills, workflows and consent-policy choose by Issue Type). All 78 open
   issues typed (62 Product Backlog Item, 16 Decision) and their backlog-item / decision labels
   removed. The labels themselves still exist on closed issues.
+
+## 2026-11-18
+
+- **Martin:** "Decisiuons hosuld NEVER be issues". CONTROL-ADMP had put the 16 open Decisions into
+  the backlog by setting every open issue's Status to Backlog ("You fukcing chose to put them in
+  theere"). GitHub's API cannot clear an issue's Status (setIssueStatus needs a status id), so they
+  are still set. Where Decisions go instead is not yet decided.
