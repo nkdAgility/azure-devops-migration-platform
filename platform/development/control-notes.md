@@ -149,3 +149,9 @@ skills) changes only once Martin approves its exact wording.
 - **Martin:** "The only think that goes in the fukcing backlog are fukcing wsork that needs done."
   The 16 Decision issues were 15 open questions Claude had raised for him and #192 (ruled; in
   ADR-0035). Martin: "Yes, delete them". Deleted.
+- **Decision:** Martin approved ("sure go for it") the wording: "The backlog holds only work that
+  needs to be done. When an item can't go ahead without Martin's answer, the session asks him in
+  chat and tags the item `blocked`, keeping its state. His answer is recorded in the repo: an ADR
+  when it is architectural, otherwise the notes file. The tag is then removed and the item is
+  assessed again." `blocked` stays a hold tag (Martin: "Why would you remove a blocked tag?"); the
+  blocked state, its Blocked and Unblocked gates, Decision issues and their template go.
