@@ -49,7 +49,7 @@ public class LiveRunTests
         guard.RequireOwnedProject("adpe2e-142-1-src");
         Assert.ThrowsExactly<InvalidOperationException>(() => guard.RequireOwnedProject("amte2e-142-1-src"));
         Assert.ThrowsExactly<InvalidOperationException>(() => guard.RequireOwnedProject("adpe2e-142-2-src"));
-        Assert.ThrowsExactly<InvalidOperationException>(() => guard.RequireOwnedProject("migrationTest5"));
+        Assert.ThrowsExactly<InvalidOperationException>(() => guard.RequireOwnedProject("SomeFixedProject"));
     }
 
     [TestMethod]
@@ -134,7 +134,7 @@ public class LiveRunTests
         const string scenario = """
         { "MigrationPlatform": { "Mode": "Inventory",
             "Organisations": [ { "Type": "AzureDevOpsServices", "Url": "$ENV:AZDEVOPS_SYSTEM_TEST_ORG",
-                                 "Projects": [ "migrationTest5" ],
+                                 "Projects": [ "SomeFixedProject" ],
                                  "Authentication": { "Type": "AccessToken", "AccessToken": "$ENV:AZDEVOPS_SYSTEM_TEST_PAT" } } ] } }
         """;
         var run = LiveRunEnvironment.Default("142-1");
@@ -159,7 +159,9 @@ public class LiveRunTests
             LiveRunScenario.VerifyResolved("""{ "Url": "$ENV:AZDEVOPS_SYSTEM_TEST_ORG" }""", run));
         Assert.ThrowsExactly<InvalidOperationException>(() =>
             LiveRunScenario.VerifyResolved("""{ "Project": "adpe2e-999-1-src" }""", run));
-        LiveRunScenario.VerifyResolved("""{ "Project": "adpe2e-142-1-tgt" }""", run);
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+            LiveRunScenario.VerifyResolved("""{ "Url": "https://dev.azure.com/some-other-org/" }""", run));
+        LiveRunScenario.VerifyResolved("""{ "Project": "adpe2e-142-1-tgt", "Url": "https://dev.azure.com/nkdagility-adomt-target" }""", run);
     }
 
     [TestMethod]

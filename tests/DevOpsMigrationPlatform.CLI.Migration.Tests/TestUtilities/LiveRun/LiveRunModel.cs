@@ -92,7 +92,7 @@ public sealed class LiveRunGuard(string runId)
 public static class LiveRunScenario
 {
     private static readonly string[] SharedEnvironmentMarkers =
-        ["AZDEVOPS_SYSTEM_TEST_", "nkdagility-preview", "migrationTest5"];
+        ["AZDEVOPS_SYSTEM_TEST_", "$ENV:SOURCE_", "$ENV:TARGET_"];
 
     /// <summary>Rewrites every endpoint of a checked-in scenario so it points only at this run.</summary>
     public static string Rewrite(string scenarioJson, LiveRunEnvironment run)
@@ -148,6 +148,10 @@ public static class LiveRunScenario
             if (resolvedJson.Contains(marker, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Resolved config still references the shared environment ('{marker}').");
         }
+
+        var guard = new LiveRunGuard(run.RunId);
+        foreach (Match m in Regex.Matches(resolvedJson, @"https?://dev\.azure\.com/[A-Za-z0-9-]+/?"))
+            guard.RequireAllowedOrganisation(m.Value);
 
         foreach (Match m in Regex.Matches(resolvedJson, @"adpe2e-[A-Za-z0-9-]+?-(src|tgt)\b"))
         {
