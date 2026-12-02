@@ -72,6 +72,32 @@ public sealed class SnapshotMetricExporterTests
         Assert.AreEqual(1, store.Latest?.Migration?.WorkItems.Completed);
     }
 
+    // #226: the CLI's "Export complete — N exported / M revisions written" read RevisionsProcessed,
+    // which the snapshot never set, so it always said 0. The per-work-item revision histogram's sum
+    // is the number of revisions written.
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    [TestMethod]
+    public void Export_ReportsRevisionsProcessed_AsTheSumOfThePerWorkItemRevisionCounts()
+    {
+        var meterName = $"SnapshotTest.{Guid.NewGuid():N}";
+        using var meter = new Meter(meterName);
+        var revisions = meter.CreateHistogram<int>(WellKnownAgentMetricNames.RevisionCount);
+        var store = new Store();
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meterName)
+            .AddReader(new PeriodicExportingMetricReader(new SnapshotMetricExporter(store, () => "job-b"), int.MaxValue))
+            .Build();
+
+        revisions.Record(2, new KeyValuePair<string, object?>("job.id", "job-b"));
+        revisions.Record(3, new KeyValuePair<string, object?>("job.id", "job-b"));
+        revisions.Record(1, new KeyValuePair<string, object?>("job.id", "job-b"));
+        revisions.Record(9, new KeyValuePair<string, object?>("job.id", "job-a"));
+        provider!.ForceFlush();
+
+        Assert.AreEqual(6, store.Latest?.Migration?.WorkItems.RevisionsProcessed);
+    }
+
     [TestCategory("CodeTest")]
     [TestCategory("UnitTests")]
     [TestMethod]

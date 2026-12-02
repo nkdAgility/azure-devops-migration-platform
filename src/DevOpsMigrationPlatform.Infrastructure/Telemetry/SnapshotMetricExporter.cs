@@ -41,6 +41,7 @@ public sealed class SnapshotMetricExporter : BaseExporter<Metric>
         // Payload
         double? fieldCountMean = null, attachmentCountMean = null, linkCountMean = null;
         double? revisionCountMean = null, payloadBytesMean = null;
+        long revisionsProcessed = 0;
 
         // Correctness
         long revMissing = 0, revOrderErrors = 0, brokenLinks = 0, missingWI = 0;
@@ -93,6 +94,7 @@ public sealed class SnapshotMetricExporter : BaseExporter<Metric>
                     break;
                 case WellKnownAgentMetricNames.RevisionCount:
                     revisionCountMean = ReadHistogramMean(metric);
+                    revisionsProcessed = (long)ReadHistogramSum(metric);
                     break;
                 case WellKnownAgentMetricNames.PayloadBytes:
                     payloadBytesMean = ReadHistogramMean(metric);
@@ -270,6 +272,7 @@ public sealed class SnapshotMetricExporter : BaseExporter<Metric>
                     Attempted = attempted,
                     Completed = completed,
                     Failed = failed,
+                    RevisionsProcessed = revisionsProcessed,
                 },
                 Teams = teamsCounters,
                 Nodes = nodesCounters,
@@ -331,6 +334,16 @@ public sealed class SnapshotMetricExporter : BaseExporter<Metric>
         }
 
         return totalCount > 0 ? totalSum / totalCount : null;
+    }
+
+    // Total of all recorded values of a histogram (e.g. revisions across work items).
+    private double ReadHistogramSum(Metric metric)
+    {
+        double total = 0;
+        foreach (ref readonly MetricPoint mp in metric.GetMetricPoints())
+            if (IsCurrentJob(mp))
+                total += mp.GetHistogramSum();
+        return total;
     }
 
     // Reads the latest reported value from an ObservableGauge instrument.
