@@ -914,9 +914,20 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
         }
     }
 
+    // Null when the revision cannot be read or parsed, so the caller excludes just that work item.
     private async Task<WorkItemRevision?> ReadRevisionAsync(WorkItemRevisionJobScope scope, string folderPath, CancellationToken ct)
     {
-        var json = await ReadPackageTextAsync(scope, CombineFolderFile(folderPath, "revision.json"), ct).ConfigureAwait(false);
+        string? json;
+        try
+        {
+            json = await ReadPackageTextAsync(scope, CombineFolderFile(folderPath, "revision.json"), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "[WorkItems] Could not read revision {Folder}.", folderPath);
+            return null;
+        }
+
         if (json is null)
             return null;
 

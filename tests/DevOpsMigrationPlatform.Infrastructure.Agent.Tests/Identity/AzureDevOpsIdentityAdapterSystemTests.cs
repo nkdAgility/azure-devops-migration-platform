@@ -130,9 +130,9 @@ public sealed class AzureDevOpsIdentityAdapterSystemTests
             if (p.ExitCode == 0 && output.Length > 0)
                 return output;
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not AssertFailedException)
         {
-            // fall through to BLOCKED
+            // fall through to BLOCKED; a timeout failure above keeps its own message
         }
 
         Assert.Fail("BLOCKED — live environment unavailable: no Entra token. Set LIVE_RUN_TOKEN (CI, OIDC) or run 'az login'.");

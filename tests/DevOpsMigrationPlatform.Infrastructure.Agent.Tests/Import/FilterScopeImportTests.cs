@@ -203,6 +203,31 @@ public class FilterScopeImportTests
         ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_SkipsOnlyTheWorkItem_WhenARevisionReadFailsWithAnIoError()
+    {
+        // Arrange — item 1's second revision throws an I/O error; item 2 is readable and matches.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AreaPath", FilterOperator.Regex, @"^MyOrg\\TeamA"));
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Feature1" } });
+        var ticks = DateTimeOffset.UtcNow.AddMinutes(101).Ticks.ToString("D20");
+        ctx.FolderPaths.Add($"WorkItems/{DateTimeOffset.UtcNow.AddMinutes(101):yyyy-MM-dd}/{ticks}-1-1/");
+        ctx.MockPackage
+            .Setup(p => p.RequestContentAsync(
+                It.Is<PackageContentContext>(c => c.Address != null && c.Address.RelativePath != null && c.Address.RelativePath.Contains($"{ticks}-1-1") && c.Address.RelativePath.EndsWith("revision.json")),
+                It.IsAny<CancellationToken>()))
+            .Throws(new System.IO.IOException("disk read failed"));
+        AddRevisionFolder(ctx, wiId: 2, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Bug2" } });
+
+        // Act — the filter pass must not stop
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert — item 2 still imported
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 2), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
     private static void AddUnreadableRevisionFolder(FilterScopeImportContext ctx, int wiId, int revIndex)
     {
         var ticks = DateTimeOffset.UtcNow.AddMinutes(wiId * 100 + revIndex).Ticks.ToString("D20");
