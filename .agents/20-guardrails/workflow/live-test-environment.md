@@ -10,9 +10,8 @@ It adopts the azure-devops-migration-tools live-test approach: the same Entra id
 
 | Role | Organisation | Status |
 | --- | --- | --- |
-| Source | `https://dev.azure.com/nkdagility-adomt-source` | Target state; shared with Migration Tools |
-| Target | `https://dev.azure.com/nkdagility-adomt-target` | Target state; shared with Migration Tools |
-| Legacy | `https://dev.azure.com/nkdagility-preview` | **Current.** The checked-in `SystemTest-Live-*` scenarios still use it (fixed projects such as `migrationTest5`). Moving them is #176. |
+| Source | `https://dev.azure.com/nkdagility-adomt-source` | Shared with Migration Tools |
+| Target | `https://dev.azure.com/nkdagility-adomt-target` | Shared with Migration Tools |
 
 Live runs may touch only these organisations.
 
@@ -34,9 +33,8 @@ An Entra ID access token for Azure DevOps (resource `499b84ac-1321-427f-aa17-267
 
 | Variable | Read by | Value |
 | --- | --- | --- |
-| `AZDEVOPS_SYSTEM_TEST_ORG` | Live tests (`QueueCommandTests`, scenarios) | Organisation URL |
-| `AZDEVOPS_SYSTEM_TEST_PAT` | Live tests and scenarios | **The Entra token** (§2) |
-| `SOURCE_ORG_URL`, `SOURCE_PROJECT`, `SOURCE_PAT`, `TARGET_ORG_URL`, `TARGET_PROJECT`, `TARGET_PAT` | Per-run scenario copies (§4) | Set per run; the PAT variables hold the Entra token |
+| `LIVE_RUN_TOKEN` | Live tests (`LiveRun`) | **The Entra token** (§2). Set by CI; locally the tests use `az login`. |
+| `LIVE_RUN_ID` | Live tests (`LiveRun`) | Run id (§4). CI sets `ci-<run_id>-<attempt>`; optional locally. |
 | `DEVOPS_MIGRATION_TEST_STORAGE` | CLI test runner | A new folder per run |
 
 The CLI test runner gives every CLI run its own ephemeral Control Plane port. It also puts the run in a kill-on-close job object, so no process outlives the test host (#180).
@@ -48,7 +46,7 @@ The CLI test runner gives every CLI run its own ephemeral Control Plane port. It
   - A run id is never reused, so two deliveries of the same item cannot share resources.
 - **Projects:** `adpe2e-<run-id>-src` and `adpe2e-<run-id>-tgt`, created fresh and seeded with the scenario's fixture data.
 - **Config:** copy the scenario into the run's storage folder, then **rewrite every endpoint**: organisation URLs, project names, and the `$ENV:` credential references.
-  - Before running, check the resolved config. It must reference only this run's `adpe2e-<run-id>-*` projects and contain no `AZDEVOPS_SYSTEM_TEST_*` or fixed project names.
+  - Before running, check the resolved config. It must reference only this run's `adpe2e-<run-id>-*` projects and contain no placeholder (`$ENV:SOURCE_*`, `$ENV:TARGET_*`, `SourceProject`, `TargetProject`) or fixed project names.
   - Never run the checked-in scenario directly against per-run projects.
 - **Interim, until #176:** the checked-in live tests use fixed shared projects in `nkdagility-preview`, so live runs are **serialised**. Only one runs at a time, under a single-run lock.
 - **Ownership:** a delivery claims its item before creating any resources:
@@ -57,9 +55,9 @@ The CLI test runner gives every CLI run its own ephemeral Control Plane port. It
 
 ## 5. Guard rails
 
-- **Prefix guard:** create or delete only objects whose names start with `adpe2e-`. Migration Tools uses `amte2e-`; neither repository touches the other's prefix.
+- **Prefix guard:** create or delete only objects whose names start with `adpe2e-`. The one exception is Migration Tools' scratch pool: ADMP may lease, clear and give back `amte2e-pool-NN` projects, and write lease records in `amte2e-pool-01/amte2e-pool-leases`, only through ADMT's lease protocol (one `refs/heads/lease/NN` per slot, compare-and-swap). It never creates, deletes or renames them, and touches no other `amte2e-` object.
 - **Organisation guard:** refuse any organisation that is not listed in §1.
-- **Cleanup:** delete only `adpe2e-<run-id>-*` objects, then purge them from the recycle bin.
+- **Cleanup:** delete only `adpe2e-<run-id>-*` objects. Azure DevOps Services does not allow hard deletes (VS800076), so deleted projects stay in the recycle bin until the service purges them after 28 days; run ids are never reused, so names never collide. Leased `amte2e-pool-NN` projects are never deleted: they are cleared and given back through the lease protocol.
   - A stale sweep (`adpe2e-*` older than 24 hours) runs only from the operator or a nightly job.
 
 ## 6. What "completes correctly" means
