@@ -113,6 +113,19 @@ internal sealed class AzureDevOpsWorkItemRevisionProcessor : IAzureDevOpsWorkIte
             });
         }
 
+        // Azure DevOps omits a cleared field from the next revision. Write the clear explicitly
+        // (a null value) so the package, the import filter and the target all see it.
+        if (previous is not null)
+        {
+            foreach (var key in previous.Fields.Keys)
+            {
+                // System.History belongs to one revision (its comment), so it is never "cleared".
+                if (!current.Fields.ContainsKey(key) && previous.Fields[key] is not null
+                    && !string.Equals(key, "System.History", StringComparison.OrdinalIgnoreCase))
+                    result.Add(new PlatformWorkItemField { ReferenceName = key, Value = null });
+            }
+        }
+
         return result;
     }
 

@@ -77,6 +77,35 @@ public class AzureDevOpsRevisionValueFormatTests
         Assert.AreEqual("someone@example.com", raw.Fields["System.CreatedBy"]);
     }
 
+    [TestMethod]
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    public void Map_WritesAClearedField_AsAnExplicitNullValue()
+    {
+        // Azure DevOps omits a cleared field from the next revision; without an explicit clear the
+        // package (and the import filter) would keep the old value.
+        var previous = new RawWorkItemRevisionData
+        {
+            Id = 1,
+            Rev = 1,
+            Fields = new Dictionary<string, object?> { ["System.AssignedTo"] = "someone@example.com", ["System.Title"] = "t" },
+            Relations = [],
+        };
+        var current = new RawWorkItemRevisionData
+        {
+            Id = 1,
+            Rev = 2,
+            Fields = new Dictionary<string, object?> { ["System.Title"] = "t2" },
+            Relations = [],
+        };
+
+        var revision = new AzureDevOpsWorkItemRevisionProcessor().Map(current, previous);
+
+        var cleared = revision.Fields.Single(f => f.ReferenceName == "System.AssignedTo");
+        Assert.IsNull(cleared.Value);
+        Assert.AreEqual("t2", Value(revision, "System.Title"));
+    }
+
     private static string? Value(DevOpsMigrationPlatform.Abstractions.Agent.WorkItems.WorkItemRevision revision, string field) =>
         revision.Fields.Single(f => f.ReferenceName == field).Value;
 }

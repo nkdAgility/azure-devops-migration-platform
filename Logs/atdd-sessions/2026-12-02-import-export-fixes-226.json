@@ -1,8 +1,8 @@
 {
   "session_id": "2026-12-02-import-export-fixes-226",
   "started_at": "2026-11-18T17:30:00Z",
-  "completed_at": "2026-12-02T18:12:47Z",
-  "requirement": "Bug #226 and related defects found by live runs: import filter scope used only the last revision delta; REST export wrote culture-specific dates and SDK type names for identities; CLI revisions-written count was always 0; identity adapter returned an unsearchable display name; comment export got a credential-less source endpoint.",
+  "completed_at": "2026-12-02T18:37:26Z",
+  "requirement": "Bug #226 and related defects found by live runs: import filter scope used only the last revision delta; REST export wrote culture-specific dates and SDK type names for identities; CLI revisions-written count was always 0; identity adapter returned an unsearchable display name; comment export got a credential-less source endpoint. Cleared REST fields are exported as explicit clears so filters and targets do not keep stale values.",
   "change_class": "B",
   "activity": "agent",
   "files_changed": [
@@ -22,7 +22,7 @@
     {
       "suite": "UnitTests",
       "run": true,
-      "passed": 1240,
+      "passed": 1241,
       "failed": 0
     },
     {
@@ -34,7 +34,7 @@
     {
       "suite": "IntegrationTests",
       "run": true,
-      "passed": 676,
+      "passed": 677,
       "failed": 0
     },
     {

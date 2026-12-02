@@ -184,6 +184,25 @@ public class FilterScopeImportTests
         ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_SkipsWorkItem_WhenTheFilteredFieldWasLaterCleared()
+    {
+        // Arrange — assigned (matches), then cleared (explicit null), then an unrelated edit.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AssignedTo", FilterOperator.Regex, "someone"));
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AssignedTo", Value = "someone@example.com" } });
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 1, fields: new[] { new WorkItemField { ReferenceName = "System.AssignedTo", Value = null } });
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 2, fields: new[] { new WorkItemField { ReferenceName = "System.Title", Value = "edited" } });
+
+        // Act
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert — no longer assigned, so not imported
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private static void AddUnreadableRevisionFolder(FilterScopeImportContext ctx, int wiId, int revIndex)
     {
         var ticks = DateTimeOffset.UtcNow.AddMinutes(wiId * 100 + revIndex).Ticks.ToString("D20");
