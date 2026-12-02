@@ -155,3 +155,10 @@ skills) changes only once Martin approves its exact wording.
   when it is architectural, otherwise the notes file. The tag is then removed and the item is
   assessed again." `blocked` stays a hold tag (Martin: "Why would you remove a blocked tag?"); the
   blocked state, its Blocked and Unblocked gates, Decision issues and their template go.
+
+## 2026-12-02
+
+- **Decision (Martin):** ADMP's live tests share Migration Tools' scratch project pool (`amte2e-pool-NN`,
+  leases as Git refs in `amte2e-pool-leases` in `amte2e-pool-01`) instead of creating and deleting
+  `adpe2e-` projects. Deleted projects count toward the 1000-project limit for 28 days. This allows
+  ADMP to lease, clear and give back `amte2e-pool-` projects only through ADMT's lease protocol.
