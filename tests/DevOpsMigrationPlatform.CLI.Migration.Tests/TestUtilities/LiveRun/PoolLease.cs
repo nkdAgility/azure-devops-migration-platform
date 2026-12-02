@@ -171,7 +171,8 @@ public sealed class PoolLeases(IPoolLeaseStore store, PoolOwner owner, Func<Date
         return found.Value;
     }
 
-    public async Task RenewAsync(string projectId, CancellationToken ct = default)
+    /// <summary>Extends this run's lease by a compare-and-swap, then reads it back (ADMT's Set-E2EPoolLease).</summary>
+    public async Task<PoolLease> RenewAsync(string projectId, CancellationToken ct = default)
     {
         var (lease, record) = await AssertHeldAsync(projectId, ct);
         var now = clock();
@@ -181,6 +182,8 @@ public sealed class PoolLeases(IPoolLeaseStore store, PoolOwner owner, Func<Date
         var renewed = lease with { Expires = now + LeaseLength };
         if (!await store.TryReplaceAsync(record.Slot, record.ObjectId, renewed.Format(), ct))
             throw new InvalidOperationException($"Lease lost on project {projectId}: the renewal did not hold.");
+
+        return (await AssertHeldAsync(projectId, ct)).Lease;
     }
 
     /// <summary>Gives the project back: deletes this run's lease only.</summary>

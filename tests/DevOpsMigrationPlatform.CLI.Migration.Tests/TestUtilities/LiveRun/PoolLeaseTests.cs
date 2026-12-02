@@ -119,6 +119,23 @@ public class PoolLeaseTests
     [TestMethod]
     [TestCategory("CodeTest")]
     [TestCategory("UnitTests")]
+    public async Task Renew_ExtendsTheLease_AndReadsItBack()
+    {
+        var store = new InMemoryPoolLeaseStore();
+        var clock = Now;
+        var a = new PoolLeases(store, new PoolOwner("X", "1", "runA"), () => clock);
+        Assert.IsTrue(await a.TryClaimAsync(1, "proj-1", "admp-176", ""));
+
+        clock = Now.AddHours(1);
+        var renewed = await a.RenewAsync("proj-1");
+
+        Assert.AreEqual(Now.AddHours(3), renewed.Expires);
+        Assert.AreEqual(Now.AddHours(3), (await a.GetAsync("proj-1"))!.Expires);
+    }
+
+    [TestMethod]
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
     public async Task Renew_RefusedWithinTheMarginBeforeExpiry()
     {
         var store = new InMemoryPoolLeaseStore();
