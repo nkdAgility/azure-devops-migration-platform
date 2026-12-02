@@ -1,0 +1,95 @@
+{
+  "session_id": "2026-12-02-per-run-live-projects-142-176",
+  "started_at": "2026-11-18T17:30:00Z",
+  "completed_at": "2026-12-02T17:32:56Z",
+  "requirement": "Backlog Items #142 (live run harness), #176 (live tests on per-run projects, no nkdagility-preview or static projects) and #226 (import filter scope used only the last revision delta), plus product defects the live runs found.",
+  "change_class": "B",
+  "activity": "agent",
+  "files_changed": [
+    "Logs/atdd-sessions/2026-12-02-per-run-live-projects-142-176.json",
+    "src/DevOpsMigrationPlatform.Infrastructure.Agent/Context/JobExecutionPlanBuilder.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.Agent/WorkItems/WorkItemResolution/WorkItemsOrchestrator.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps/Identity/AzureDevOpsIdentityAdapter.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps/WorkItems/Revisions/AzureDevOpsWorkItemRevisionProcessor.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps/WorkItems/Revisions/AzureDevOpsWorkItemRevisionSource.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure/Telemetry/SnapshotMetricExporter.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Cli/TfsExport/TfsExportProgressVisibilityTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/AdoPackageBoundaryIntegrationTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/MigrationExportCommandTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/PrepareCommandTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/QueueCommandTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/SystemTests/SystemTestCiExecutionTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/SystemTests/SystemTestLocalExecutionTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/LiveRun/LiveRun.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/LiveRun/LiveRunHarnessLiveTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/LiveRun/LiveRunModel.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/LiveRun/LiveRunTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/LiveRun/PoolLease.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/LiveRun/PoolLeaseTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestBase.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestConfiguration.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestErrorMessages.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.Agent.Tests/Identity/AzureDevOpsIdentityAdapterSystemTests.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.Agent.Tests/Import/FilterScopeImportTests.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.Agent.Tests/Telemetry/SnapshotMetricExporterTests.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.AzureDevOps.Tests/WorkItems/AzureDevOpsRevisionValueFormatTests.cs",
+    "tests/DevOpsMigrationPlatform.Testing.Dsl/SystemTests/InventoryCliRunner.cs",
+    "tests/DevOpsMigrationPlatform.Testing.Dsl/SystemTests/SystemTestEnvironment.cs",
+    "tests/DevOpsMigrationPlatform.TfsMigrationAgent.Tests/TfsJobAgentWorkerTests.cs"
+  ],
+  "suites": [
+    {
+      "suite": "UnitTests",
+      "run": true,
+      "passed": 1262,
+      "failed": 0
+    },
+    {
+      "suite": "DomainTests",
+      "run": true,
+      "passed": 44,
+      "failed": 0
+    },
+    {
+      "suite": "IntegrationTests",
+      "run": true,
+      "passed": 676,
+      "failed": 0
+    },
+    {
+      "suite": "SystemTest_Simulated",
+      "run": true,
+      "passed": 49,
+      "failed": 0
+    },
+    {
+      "suite": "SystemTest_Live",
+      "run": true,
+      "passed": 11,
+      "failed": 0,
+      "not_run_reason": "Partial: the five target-side live tests (Object Model -> REST proof, ADO and TFS import fixtures, field-missing import, REST -> REST proof in CI) cannot create a target project because nkdagility-adomt-target is at its 1000-project limit; they move to Migration Tools' shared amte2e pool once ADMT #3382 merges. Passed on per-run projects: REST -> REST proof run 142-m-mh-202611181835-liverun-migr (3/3 items, field-by-field, no duplicates on re-run), ADO and TFS export, export with comments (176-m-mh-202612021730), prepare, package boundary, connectivity and identity adapter tests."
+    },
+    {
+      "suite": "SystemTest_Smoke",
+      "run": false,
+      "not_run_reason": "CI critical-path subset of suites already run locally; runs in CI on the PR."
+    }
+  ],
+  "assumptions": [
+    "Sharing Migration Tools' amte2e pool for target projects is Martin's decision of 2026-12-02 (recorded in platform/development/control-notes.md)."
+  ],
+  "deviations": [
+    "Live verification of the target side is incomplete until the pool lease take/give-back lands (waits on ADMT #3382)."
+  ],
+  "risks": [
+    "nkdagility-adomt-target stays at its 1000-project limit while Migration Tools keeps creating and deleting projects; target-side live tests fail with BLOCKED until the pool is used."
+  ],
+  "docs_updated": [
+    "docs/live-system-testing-guide.md",
+    "docs/scenarios-guide.md",
+    "docs/configuration-reference.md",
+    ".agents/20-guardrails/workflow/live-test-environment.md"
+  ],
+  "outcome": "PARTIAL",
+  "commit": null
+}

@@ -168,6 +168,38 @@ public class FilterScopeImportTests
     [TestCategory("CodeTest")]
     [TestCategory("IntegrationTests")]
     [TestMethod]
+    public async Task ImportAsync_SkipsWorkItem_WhenALaterRevisionCannotBeRead()
+    {
+        // Arrange — revision 0 puts the item in TeamA, but revision 1 is unreadable, so its current
+        // state is unknown. It must not pass the filter on the earlier, possibly stale, value.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AreaPath", FilterOperator.Regex, @"^MyOrg\\TeamA"));
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Feature1" } });
+        AddUnreadableRevisionFolder(ctx, wiId: 1, revIndex: 1);
+
+        // Act
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static void AddUnreadableRevisionFolder(FilterScopeImportContext ctx, int wiId, int revIndex)
+    {
+        var ticks = DateTimeOffset.UtcNow.AddMinutes(wiId * 100 + revIndex).Ticks.ToString("D20");
+        var date = DateTimeOffset.UtcNow.AddMinutes(wiId * 100 + revIndex).ToString("yyyy-MM-dd");
+        ctx.FolderPaths.Add($"WorkItems/{date}/{ticks}-{wiId}-{revIndex}/");
+        ctx.MockPackage
+            .Setup(p => p.RequestContentAsync(
+                It.Is<PackageContentContext>(c => c.Address != null && c.Address.RelativePath != null && c.Address.RelativePath.Contains($"{ticks}-{wiId}-{revIndex}") && c.Address.RelativePath.EndsWith("revision.json")),
+                It.IsAny<CancellationToken>()))
+            .Returns((PackageContentContext _, CancellationToken _) =>
+                ValueTask.FromResult<PackagePayload?>(new PackagePayload(new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("{ not json")))));
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
     public async Task ImportAsync_CompletesWithoutError_WhenSkippedItemHasDiagnosticEntry()
     {
         // Arrange — work item 2 should be skipped; production code writes a diagnostic log entry

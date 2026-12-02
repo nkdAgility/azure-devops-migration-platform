@@ -83,6 +83,13 @@
             "Enabled": true,
             "DownloadTimeoutSeconds": 30
           }
+        },
+        "Processing": {
+          "WorkItemResolutionStrategy": {
+            "Enabled": true,
+            "Strategy": "TargetHyperlink",
+            "UrlPattern": ""
+          }
         }
       }
     }

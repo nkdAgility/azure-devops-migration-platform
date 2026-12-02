@@ -115,8 +115,18 @@ public sealed class AzureDevOpsIdentityAdapterSystemTests
                 psi.ArgumentList.Add(a);
 
             using var p = Process.Start(psi)!;
-            var output = p.StandardOutput.ReadToEnd().Trim();
-            p.WaitForExit(60_000);
+            // Read both streams concurrently and enforce one deadline: a stalled az must not hang the test.
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(60_000))
+            {
+                try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                Assert.Fail("BLOCKED — live environment unavailable: 'az account get-access-token' did not finish within 60 seconds.");
+            }
+
+            p.WaitForExit();
+            var output = stdout.GetAwaiter().GetResult().Trim();
+            _ = stderr.GetAwaiter().GetResult();
             if (p.ExitCode == 0 && output.Length > 0)
                 return output;
         }

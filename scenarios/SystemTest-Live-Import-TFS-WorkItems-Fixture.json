@@ -43,8 +43,7 @@
         },
         "Processing": {
           "WorkItemResolutionStrategy": {
-            "Strategy": "TargetHyperlink",
-            "UrlPattern": ""
+            "Strategy": ""
           }
         }
       }

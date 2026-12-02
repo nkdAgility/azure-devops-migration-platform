@@ -1226,7 +1226,8 @@ internal sealed class JobExecutionPlanBuilder : IJobExecutionPlanBuilder
         return organisations;
     }
 
-    private sealed class ConfigOrganisationEndpointOptions : MigrationEndpointOptions
+    /// <summary>Wraps a resolved <see cref="OrganisationEndpoint"/> as endpoint options.</summary>
+    internal sealed class ConfigOrganisationEndpointOptions : MigrationEndpointOptions
     {
         private readonly OrganisationEndpoint _endpoint;
 

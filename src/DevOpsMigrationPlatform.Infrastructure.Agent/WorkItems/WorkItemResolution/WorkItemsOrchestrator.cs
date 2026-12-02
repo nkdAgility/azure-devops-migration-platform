@@ -376,7 +376,10 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
         {
             _commentsExtension
         };
-        var sourceEndpoint = context.Organisations.Count > 0 ? context.Organisations[0].Endpoint : null;
+        // The job's own source endpoint, with its credentials. The Organisations list is for Inventory
+        // and Dependencies configs; for Source/Target jobs it is empty or carries no credentials, so
+        // comments were never exported (#176 live run).
+        MigrationEndpointOptions sourceEndpoint = new DevOpsMigrationPlatform.Infrastructure.Agent.Context.JobExecutionPlanBuilder.ConfigOrganisationEndpointOptions(_sourceEndpointInfo.ToOrganisationEndpoint());
 
         // Embedded images (#169, #154): capture source-hosted images into the package when the
         // connector provides a downloader and the config enables them.
@@ -828,14 +831,16 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
 
     /// <summary>
     /// Works out which work items pass the filter scopes, using each work item's current value of every
-    /// filtered field. A revision holds only the fields it changed, so values are carried forward across
-    /// the work item's revisions in order (#226). Only the filtered fields are kept per work item.
+    /// filtered field. A revision holds only the fields it changed, so each filter's result is carried
+    /// forward across the work item's revisions in order (#226). Only one pass/fail flag per filter is kept
+    /// per work item, never the field values. A work item with a revision that cannot be read is
+    /// excluded: its current state is unknown.
     /// </summary>
     private async Task<HashSet<int>> BuildFilteredWorkItemIdSetAsync(WorkItemRevisionJobScope scope, CancellationToken ct)
     {
         var filterOptions = scope.FilterOptions!;
-        var filteredFields = new HashSet<string>(filterOptions.Select(f => f.FieldName), StringComparer.OrdinalIgnoreCase);
-        var currentValues = new Dictionary<int, Dictionary<string, object?>>();
+        var filterResults = new Dictionary<int, bool[]>();
+        var unreadable = new HashSet<int>();
 
         await foreach (var folderPath in EnumerateRevisionFoldersAsync(scope, ct).ConfigureAwait(false))
         {
@@ -846,35 +851,64 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
                 continue;
 
             ParseRevisionFolder(folderName, out var workItemId, out _);
-            if (workItemId <= 0)
+            if (workItemId <= 0 || unreadable.Contains(workItemId))
                 continue;
 
-            if (!currentValues.TryGetValue(workItemId, out var values))
+            if (!filterResults.TryGetValue(workItemId, out var results))
             {
-                values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                currentValues[workItemId] = values;
+                results = new bool[filterOptions.Count];
+                for (var i = 0; i < filterOptions.Count; i++)
+                    results[i] = PassesFilter(workItemId, filterOptions[i], hasValue: false, value: null);
+                filterResults[workItemId] = results;
             }
 
             var revision = await ReadRevisionAsync(scope, folderPath, ct).ConfigureAwait(false);
             if (revision is null)
+            {
+                unreadable.Add(workItemId);
+                filterResults.Remove(workItemId);
+                _logger.LogWarning("[WorkItems] Work item {WorkItemId} has a revision that cannot be read; it is excluded from the import filter scope.", workItemId);
                 continue;
+            }
 
             foreach (var field in revision.Fields)
             {
-                if (filteredFields.Contains(field.ReferenceName))
-                    values[field.ReferenceName] = field.Value;
+                for (var i = 0; i < filterOptions.Count; i++)
+                {
+                    if (string.Equals(filterOptions[i].FieldName, field.ReferenceName, StringComparison.OrdinalIgnoreCase))
+                        results[i] = PassesFilter(workItemId, filterOptions[i], hasValue: true, value: field.Value);
+                }
             }
         }
 
         var includedIds = new HashSet<int>();
-        foreach (var entry in currentValues)
+        foreach (var entry in filterResults)
         {
-            ct.ThrowIfCancellationRequested();
-            if (PassesFilters(entry.Key, entry.Value, filterOptions))
+            if (Array.TrueForAll(entry.Value, passed => passed))
                 includedIds.Add(entry.Key);
         }
 
         return includedIds;
+    }
+
+    // One filter against one field's current value (or its absence), using the shared evaluator.
+    private bool PassesFilter(int workItemId, WorkItemFieldFilterOptions filter, bool hasValue, object? value)
+    {
+        var fields = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        if (hasValue)
+            fields[filter.FieldName] = value;
+
+        try
+        {
+            return WorkItemFieldFilterEvaluator.PassesFilters(new FetchedWorkItem(workItemId, fields), new[] { filter });
+        }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            _logger.LogWarning(
+                "[WorkItems] Regex filter timeout evaluating work item {WorkItemId} — treating as non-match.",
+                workItemId);
+            return false;
+        }
     }
 
     private async Task<WorkItemRevision?> ReadRevisionAsync(WorkItemRevisionJobScope scope, string folderPath, CancellationToken ct)
@@ -893,20 +927,6 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
         }
     }
 
-    private bool PassesFilters(int workItemId, Dictionary<string, object?> values, IReadOnlyList<WorkItemFieldFilterOptions> filterOptions)
-    {
-        try
-        {
-            return WorkItemFieldFilterEvaluator.PassesFilters(new FetchedWorkItem(workItemId, values), filterOptions);
-        }
-        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
-        {
-            _logger.LogWarning(
-                "[WorkItems] Regex filter timeout evaluating work item {WorkItemId} — treating as non-match.",
-                workItemId);
-            return false;
-        }
-    }
     // -------------------------------------------------------------------------
     // Import: comment folder handling
     // -------------------------------------------------------------------------

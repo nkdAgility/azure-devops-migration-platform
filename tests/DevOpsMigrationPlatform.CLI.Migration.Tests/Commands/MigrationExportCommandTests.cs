@@ -90,13 +90,10 @@ public class MigrationExportCommandTests
 
     /// <summary>
     /// Runs <c>devopsmigration export --config scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json --force-fresh</c>
-    /// as a subprocess and validates that comments and embedded images are exported correctly.
+    /// as a subprocess and validates that the seeded comments are exported.
     /// 
-    /// This test verifies:
-    /// 1. Work item comments are written to comment sub-folders (*-c&lt;commentId&gt;/comment.json)
-    /// 2. Embedded images referenced in HTML and Markdown fields are downloaded
-    /// 3. Image URLs in revision.json are rewritten to relative paths
-    /// 4. Comment images are stored beside comment.json inside the comment subfolder
+    /// Every seeded work item has one new comment, which must be exported in its revision's
+    /// System.History (comment folders are written only for edited or deleted comments).
     /// </summary>
     [TestCategory("SystemTest")]
     [TestCategory("SystemTest_Live")]
@@ -132,71 +129,19 @@ public class MigrationExportCommandTests
             $"WorkItems directory was not created anywhere under {outputDir}");
         var workItemsDir = workItemsDirs[0];
 
-        // Search for comment folders matching pattern: *-<workItemId>-c<commentId>/
-        var allDirs = Directory.GetDirectories(workItemsDir, "*", SearchOption.AllDirectories);
-        var commentFolders = allDirs.Where(d =>
-        {
-            var name = Path.GetFileName(d);
-            // Comment folder pattern: <ticks>-<workItemId>-c<commentId>
-            // Example: 637123456789-12345-c1/
-            return Regex.IsMatch(name, @"^\d+-\d+-c\d+$");
-        }).ToList();
-
-        Console.WriteLine($"Total directories found: {allDirs.Length}");
-        Console.WriteLine($"Comment folders found: {commentFolders.Count}");
-
-        if (commentFolders.Count > 0)
-        {
-            Console.WriteLine("Comment folders:");
-            foreach (var folder in commentFolders.Take(10))
-            {
-                Console.WriteLine($"  - {Path.GetFileName(folder)}");
-                var commentJsonPath = Path.Combine(folder, "comment.json");
-                Assert.IsTrue(File.Exists(commentJsonPath),
-                    $"comment.json not found at {commentJsonPath}");
-            }
-            Assert.IsTrue(commentFolders.Count > 0,
-                "At least one comment folder should be present if the work items have comments.");
-        }
-        else
-        {
-            Console.WriteLine("⚠️ No comment folders found. This may indicate:");
-            Console.WriteLine("   - Test work items have no comments");
-            Console.WriteLine("   - Comments scope is not enabled in scenario config");
-            Console.WriteLine("   - Comment export service was not called");
-        }
-
-        // ── Assert: embedded images are downloaded ───────────────────────────
-        // Check for image files (SHA-256 hashes) beside revision.json or comment.json
-        var imageFiles = Directory.GetFiles(workItemsDir, "*.*", SearchOption.AllDirectories)
-            .Where(f =>
-            {
-                var fileName = Path.GetFileName(f);
-                var ext = Path.GetExtension(f).ToLowerInvariant();
-                // Image files: SHA-256 hex + extension (e.g., abc123def456.png)
-                return Regex.IsMatch(fileName, @"^[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|svg|bmp)$") &&
-                       (f.Contains("-c") || Path.GetFileName(Path.GetDirectoryName(f)) == "workitems");
-            })
+        // A new comment travels in its revision's System.History; comment folders (*-<id>-c<commentId>)
+        // are written only for edited or deleted comments. Every seeded item has one new comment, so
+        // each one's text must be in the exported history.
+        var histories = Directory.GetFiles(workItemsDir, "revision.json", SearchOption.AllDirectories)
+            .Select(File.ReadAllText)
+            .Where(json => json.Contains("System.History", StringComparison.Ordinal))
             .ToList();
-
-        Console.WriteLine($"Image files found: {imageFiles.Count}");
-        if (imageFiles.Count > 0)
+        for (var i = 1; i <= run.Seeded.Count; i++)
         {
-            Console.WriteLine("Embedded images:");
-            foreach (var imgFile in imageFiles.Take(5))
-            {
-                var fileInfo = new FileInfo(imgFile);
-                Console.WriteLine($"  - {Path.GetFileName(imgFile)} ({fileInfo.Length} bytes)");
-            }
+            var expected = $"Comment on item {i}";
+            Assert.IsTrue(histories.Any(h => h.Contains(expected, StringComparison.Ordinal)),
+                $"The seeded comment '{expected}' was not exported in any revision's System.History under {workItemsDir}.");
         }
-        else
-        {
-            Console.WriteLine("⚠️ No embedded image files found. This may indicate:");
-            Console.WriteLine("   - Work items contain no HTML/Markdown with embedded images");
-            Console.WriteLine("   - Embedded images scope is not enabled");
-            Console.WriteLine("   - Image download service was not called");
-        }
-
         // ── Assert: at least revisions exist ──────────────────────────────
         var revisionFiles = Directory.GetFiles(workItemsDir, "revision.json", SearchOption.AllDirectories);
         Assert.IsTrue(revisionFiles.Length > 0,

@@ -15,7 +15,7 @@ if (-not (Test-Path -LiteralPath $checklistsDir)) {
     exit 0
 }
 
-$files = Get-ChildItem -LiteralPath $checklistsDir -File -Filter "*.md"
+$files = @(Get-ChildItem -LiteralPath $checklistsDir -File -Filter "*.md")
 if (-not $files -or $files.Count -eq 0) {
     Write-Host "No checklist markdown files found in '$checklistsDir'. Gate passed."
     exit 0
