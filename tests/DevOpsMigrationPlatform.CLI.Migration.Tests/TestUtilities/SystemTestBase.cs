@@ -45,12 +45,12 @@ public abstract class SystemTestBase
         try
         {
             // Use existing ConfigTokenResolver pattern for secure token resolution
-            var resolvedToken = ConfigTokenResolver.Resolve($"$ENV:AZDEVOPS_SYSTEM_TEST_PAT");
+            var resolvedToken = ConfigTokenResolver.Resolve($"$ENV:LIVE_RUN_TOKEN");
 
             if (string.IsNullOrEmpty(resolvedToken))
             {
                 return ValidationResult.Failure("Connectivity",
-                    "Token resolution failed: AZDEVOPS_SYSTEM_TEST_PAT could not be resolved");
+                    "Token resolution failed: LIVE_RUN_TOKEN could not be resolved");
             }
 
             // Basic validation - ensure token and org are accessible

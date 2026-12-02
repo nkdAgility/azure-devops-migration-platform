@@ -15,17 +15,17 @@
     "Mode": "Import",
     "Target": {
       "Type": "AzureDevOpsServices",
-      "Url": "$ENV:AZDEVOPS_SYSTEM_TEST_ORG",
+      "Url": "$ENV:TARGET_ORG_URL",
       "Project": "migrationTarget2",
       "Authentication": {
         "Type": "AccessToken",
-        "AccessToken": "$ENV:AZDEVOPS_SYSTEM_TEST_PAT"
+        "AccessToken": "$ENV:TARGET_PAT"
       }
     },
     "Package": {
       "WorkingDirectory": "%userprofile%\\source\\Tools\\MigrationPlatform\\manual\\import\\",
       "CreatePackage": false,
-      "PackagePath": "scenarios\\testdata\\nkdagility-preview-migrationTest5.zip"
+      "PackagePath": "scenarios\\testdata\\workitems-2items-flat.zip"
     },
     "Modules": {
       "WorkItems": {

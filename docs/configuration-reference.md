@@ -731,7 +731,7 @@ Ready-to-run example configuration files live under `/scenarios/` at the reposit
 | `export-simulated.json` | Simulated source export (25,000 work items, no external connectivity required) |
 | `migrate-simulated.json` | Full simulated end-to-end migration — both source and target simulated (25,000 work items) |
 
-Credentials in these files use `$ENV:VARNAME` references — never literal tokens. Set the corresponding environment variables locally (e.g. `AZDEVOPS_SYSTEM_TEST_PAT`) before running.
+Credentials in these files use `$ENV:VARNAME` references — never literal tokens. Live `SystemTest-Live-*` scenarios use only placeholders (`$ENV:SOURCE_ORG_URL`, `$ENV:SOURCE_PAT`, `SourceProject` and the `TARGET_*` equivalents); the `LiveRun` test harness rewrites them for each run's own projects. See [live-system-testing-guide.md](live-system-testing-guide.md).
 
 ---
 

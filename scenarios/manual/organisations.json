@@ -19,11 +19,11 @@
     "Organisations": [
       {
         "Type": "AzureDevOpsServices",
-        "Url": "$ENV:AZDEVOPS_SYSTEM_TEST_ORG",
+        "Url": "$ENV:SOURCE_ORG_URL",
         "Projects": [],
         "Authentication": {
           "Type": "AccessToken",
-          "AccessToken": "$ENV:AZDEVOPS_SYSTEM_TEST_PAT"
+          "AccessToken": "$ENV:SOURCE_PAT"
         }
       }
     ]

@@ -11,16 +11,15 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using DevOpsMigrationPlatform.Abstractions;
-using DevOpsMigrationPlatform.Abstractions.Agent.ProjectLifecycle;
 using DevOpsMigrationPlatform.Abstractions.ControlPlaneApi;
 using DevOpsMigrationPlatform.Abstractions.Jobs;
 using DevOpsMigrationPlatform.Abstractions.Options;
 using DevOpsMigrationPlatform.CLI.Migration.Commands;
 using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
-using DevOpsMigrationPlatform.Infrastructure.Agent.ProjectLifecycle;
+using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities.LiveRun;
+using DevOpsMigrationPlatform.Abstractions.Organisations;
 using DevOpsMigrationPlatform.Infrastructure.AzureDevOps;
 using DevOpsMigrationPlatform.Infrastructure.AzureDevOps.Platform.AzureDevOpsAccess;
-using DevOpsMigrationPlatform.Infrastructure.AzureDevOps.ProjectLifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.TeamFoundation.Core.WebApi;
 using Microsoft.TeamFoundation.SourceControl.WebApi;
@@ -257,44 +256,19 @@ public class QueueCommandTests
     [TestCategory("SystemTest")]
     [TestCategory("SystemTest_Live")]
     [TestMethod]
-    public async Task Queue_Export_Sim_WritesRevisionFiles()
+    public async Task Queue_Export_ADO_WritesRevisionFiles()
     {
-        // ── Guard ─────────────────────────────────────────────────────────
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test skipped: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/contributors.md for setup instructions.");
-            return;
-        }
-
-        var sourceProjectName = TryGetScenarioSourceProjectName("scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json");
-        Assert.IsFalse(string.IsNullOrWhiteSpace(sourceProjectName),
-            "Live export scenario must define MigrationPlatform.Source.Project.");
-        var expectedWorkItemCount = await CountWorkItemsInProjectAsync(orgEnv, patEnv, sourceProjectName!);
-
-        var testStorage = Path.Combine(CliRunner.TestWorkingFolder, nameof(Queue_Export_Sim_WritesRevisionFiles));
-        var outputDir = Path.Combine(CliRunner.FindRepoRoot(), testStorage);
-        if (Directory.Exists(outputDir))
-            Directory.Delete(outputDir, recursive: true);
+        // ── Arrange: this run's own source project, seeded ─────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Queue_Export_ADO_WritesRevisionFiles), sides: LiveRunSides.Source);
+        await run.SeedWorkItemsAsync(count: 3);
+        var expectedWorkItemCount = run.Seeded.Count;
 
         // ── Act ───────────────────────────────────────────────────────────
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Queue_Export_Sim_WritesRevisionFiles),
-            args: ["queue", "--config", "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", "--force-fresh"],
-            timeout: TimeSpan.FromMinutes(18),
-            cleanOutputFolder: true);
-        outputDir = result.OutputDirectory;
-
-        Console.WriteLine("=== STDOUT ===");
-        Console.WriteLine(result.StandardOutput);
-        if (!string.IsNullOrEmpty(result.StandardError))
-        {
-            Console.WriteLine("=== STDERR ===");
-            Console.WriteLine(result.StandardError);
-        }
+        var result = await run.RunScenarioAsync(
+            nameof(Queue_Export_ADO_WritesRevisionFiles),
+            "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json",
+            TimeSpan.FromMinutes(8));
+        var outputDir = result.OutputDirectory;
 
         // ── Assert ────────────────────────────────────────────────────────
         Assert.IsFalse(result.TimedOut, "CLI timed out.");
@@ -328,7 +302,7 @@ public class QueueCommandTests
             .Count();
 
         Assert.AreEqual(expectedWorkItemCount, exportedWorkItemIds,
-            $"Expected exported work item count to match source project '{sourceProjectName}' count ({expectedWorkItemCount}), " +
+            $"Expected exported work item count to match source project '{run.Environment.Projects.Source}' count ({expectedWorkItemCount}), " +
             $"but found {exportedWorkItemIds} distinct work item IDs in exported revisions.");
     }
 
@@ -461,51 +435,27 @@ public class QueueCommandTests
 
     /// <summary>
     /// Runs <c>devopsmigration queue --config scenarios/SystemTest-Live-Export-TFS-WorkItems-SingleProject.json --force-fresh</c>
-    /// as a subprocess against a live TeamFoundationServer instance.
-    /// Verifies the CLI exits zero and writes revision files into the package.
-    /// Requires <c>AZDEVOPS_SYSTEM_TEST_ORG</c> and <c>AZDEVOPS_SYSTEM_TEST_PAT</c> to be set.
+    /// as a subprocess, reading this run's seeded source project through the TeamFoundationServer
+    /// connector (Object Model). Verifies the CLI exits zero and writes revision files into the package.
     /// </summary>
-    /// <remarks>
-    /// NOTE: The ADO and TFS credentials used for system testing are IDENTICAL.
-    /// <c>AZDEVOPS_SYSTEM_TEST_ORG</c> holds the TFS collection URL and <c>AZDEVOPS_SYSTEM_TEST_PAT</c>
-    /// holds the PAT for both ADO and TFS test targets. Do not introduce separate TFS_* env vars.
-    /// </remarks>
     [TestCategory("SystemTest")]
     [TestCategory("SystemTest_Live")]
     [TestMethod]
     [Timeout(180000)]
     public async Task Queue_Export_TFS_WritesRevisionFiles()
     {
-        // ── Guard ─────────────────────────────────────────────────────────
-        // NOTE: ADO and TFS test credentials are identical — use AZDEVOPS_SYSTEM_TEST_* for both.
-        var tfsUrlEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var tfsPatEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(tfsUrlEnv) || string.IsNullOrEmpty(tfsPatEnv))
-        {
-            Assert.Fail(
-                "System test failed: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "These credentials are shared between ADO and TFS test targets. " +
-                "See docs/live-system-testing-guide.md for setup instructions.");
-            return;
-        }
+        // ── Arrange: this run's own source project, read through the Object Model ──
+        await using var run = await LiveRun.StartAsync(nameof(Queue_Export_TFS_WritesRevisionFiles), sides: LiveRunSides.Source);
+        await run.SeedWorkItemsAsync(count: 3);
 
         // ── Act ───────────────────────────────────────────────────────────
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Queue_Export_TFS_WritesRevisionFiles),
-            args: ["queue", "--config", "scenarios/SystemTest-Live-Export-TFS-WorkItems-SingleProject.json", "--force-fresh"],
-            // Must stay well below the MSTest [Timeout] (180 s): MSTest abandons a timed-out method, so only
-            // the runner's own timeout reliably kills the CLI tree before the next test runs (#180). The 30 s margin covers layout staging, output-folder cleanup and up to 5 s of process termination, which run outside the runner timeout.
-            timeout: TimeSpan.FromSeconds(150),
-            cleanOutputFolder: true);
+        var result = await run.RunScenarioAsync(
+            nameof(Queue_Export_TFS_WritesRevisionFiles),
+            "scenarios/SystemTest-Live-Export-TFS-WorkItems-SingleProject.json",
+            // Must stay well below the MSTest [Timeout]: only the runner's own timeout reliably kills
+            // the CLI tree before the next test runs (#180).
+            TimeSpan.FromSeconds(150));
         var outputDir = result.OutputDirectory;
-
-        Console.WriteLine("=== STDOUT ===");
-        Console.WriteLine(result.StandardOutput);
-        if (!string.IsNullOrEmpty(result.StandardError))
-        {
-            Console.WriteLine("=== STDERR ===");
-            Console.WriteLine(result.StandardError);
-        }
 
         // ── Assert ────────────────────────────────────────────────────────
         Assert.IsFalse(result.TimedOut, "CLI timed out.");
@@ -528,12 +478,9 @@ public class QueueCommandTests
     }
 
     /// <summary>
-    /// Runs <c>devopsmigration queue --config scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture.json --force-fresh</c>
-    /// as a subprocess against a live AzureDevOpsServices target, using the pre-built fixture zip.
-    /// Verifies the CLI exits zero and the idmap checkpoint database is created.
-    /// Requires <c>AZDEVOPS_SYSTEM_TEST_ORG</c>, <c>AZDEVOPS_SYSTEM_TEST_PAT</c>, and
-    /// <c>AZDEVOPS_SYSTEM_TEST_PROJECT</c> to be set.
-    /// See <c>scenarios/testdata/catalogue.json</c> for fixture details.
+    /// Imports the two-item fixture package (<c>scenarios/testdata/workitems-2items-flat.zip</c>) into
+    /// this run's own target project, through the AzureDevOpsServices connector, and checks the idmap
+    /// and that exactly two work items were created. See <c>scenarios/testdata/catalogue.json</c>.
     /// </summary>
     [TestCategory("SystemTest")]
     [TestCategory("SystemTest_Live")]
@@ -544,306 +491,158 @@ public class QueueCommandTests
         const string sourceFixtureType = "User Story";
         const string sourceFixtureState = "Active";
 
-        // ── Guard ─────────────────────────────────────────────────────────
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test failed: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/live-system-testing-guide.md for setup instructions.");
-            return;
-        }
+        // ── Arrange: this run's own target project ─────────────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Queue_Import_ADO_Fixture_CreatesIdmap), sides: LiveRunSides.Target);
+        var target = run.Environment.Projects.Target;
+        var targetEndpoint = run.EndpointFor(run.Environment.TargetOrganisation);
+        var mappedTargetType = ResolveTargetWorkItemTypeForFixture(
+            sourceFixtureType, await GetWorkItemTypeNamesAsync(targetEndpoint, target));
+        var mappedTargetState = ResolveTargetStateForFixture(
+            sourceFixtureState, await GetWorkItemStateNamesAsync(targetEndpoint, target, mappedTargetType));
 
-        ProjectLifecycleRecord? lifecycleRecord = null;
-        var lifecycleService = CreateAzureDevOpsProjectLifecycleService();
-        string? runtimeConfigPath = null;
-        try
-        {
-            const string preferredProcessName = "Agile";
+        // ── Act ───────────────────────────────────────────────────────────
+        var result = await run.RunScenarioAsync(
+            nameof(Queue_Import_ADO_Fixture_CreatesIdmap),
+            "scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture.json",
+            TimeSpan.FromSeconds(90),
+            adjust: platform => ApplyFixtureImportMapping(platform, target, sourceFixtureType, mappedTargetType, sourceFixtureState, mappedTargetState));
 
-            lifecycleRecord = await CreateTemporaryAzureDevOpsProjectAsync(
-                lifecycleService,
-                orgEnv,
-                patEnv,
-                preferredProcessName,
-                CancellationToken.None);
+        // ── Assert ────────────────────────────────────────────────────────
+        Assert.IsFalse(result.TimedOut, "CLI timed out.");
+        Assert.AreEqual(0, result.ExitCode, $"CLI exited with code {result.ExitCode}. Check STDOUT/STDERR above.");
 
-            var availableTypes = await GetWorkItemTypeNamesAsync(
-                orgEnv,
-                patEnv,
-                lifecycleRecord.ProjectName,
-                CancellationToken.None);
-            var mappedTargetType = ResolveTargetWorkItemTypeForFixture(sourceFixtureType, availableTypes);
-            var availableStates = await GetWorkItemStateNamesAsync(
-                orgEnv,
-                patEnv,
-                lifecycleRecord.ProjectName,
-                mappedTargetType,
-                CancellationToken.None);
-            var mappedTargetState = ResolveTargetStateForFixture(sourceFixtureState, availableStates);
-            runtimeConfigPath = CreateLiveImportConfigForProject(
-                lifecycleRecord.ProjectName,
-                sourceFixtureType,
-                mappedTargetType,
-                sourceFixtureState,
-                mappedTargetState);
-            var runtimeConfig = File.ReadAllText(runtimeConfigPath);
-            Assert.IsTrue(runtimeConfig.Contains("\"Strategy\": \"TargetHyperlink\"", StringComparison.Ordinal),
-                "Runtime import config must override WorkItemResolutionStrategy.Strategy to 'TargetHyperlink'.");
-            var baselineWorkItemCount = await CountWorkItemsInProjectAsync(orgEnv, patEnv, lifecycleRecord.ProjectName);
+        var idmapFiles = Directory.GetFiles(result.OutputDirectory, "idmap.db", SearchOption.AllDirectories);
+        Assert.IsTrue(idmapFiles.Length > 0,
+            $"idmap.db was not found anywhere under {result.OutputDirectory} — import may not have processed any work items.");
 
-            // ── Act ───────────────────────────────────────────────────────────
-            var result = await CliRunner.RunTestAsync(
-                testName: nameof(Queue_Import_ADO_Fixture_CreatesIdmap),
-                args: ["queue", "--config", runtimeConfigPath, "--force-fresh"],
-                timeout: TimeSpan.FromSeconds(90),
-                cleanOutputFolder: true);
-            var outputDir = result.OutputDirectory;
-
-            Console.WriteLine("=== STDOUT ===");
-            Console.WriteLine(result.StandardOutput);
-            if (!string.IsNullOrEmpty(result.StandardError))
-            {
-                Console.WriteLine("=== STDERR ===");
-                Console.WriteLine(result.StandardError);
-            }
-
-            // ── Assert ────────────────────────────────────────────────────────
-            Assert.IsFalse(result.TimedOut, "CLI timed out.");
-            Assert.AreEqual(0, result.ExitCode,
-                $"CLI exited with code {result.ExitCode}. Check STDOUT/STDERR above.");
-
-            var combinedOutput = result.StandardOutput + result.StandardError;
-            Assert.IsTrue(
-                combinedOutput.Contains("import complete", StringComparison.OrdinalIgnoreCase) ||
-                combinedOutput.Contains("work item", StringComparison.OrdinalIgnoreCase),
-                "Expected CLI import progress message not found in output.");
-
-            var idmapFiles = Directory.GetFiles(outputDir, "idmap.db", SearchOption.AllDirectories);
-            Assert.IsTrue(idmapFiles.Length > 0,
-                $"idmap.db was not found anywhere under {outputDir} — import may not have processed any work items.");
-
-            var importedCount = await CountWorkItemsInProjectAsync(orgEnv, patEnv, lifecycleRecord.ProjectName);
-            var createdCount = importedCount - baselineWorkItemCount;
-            Assert.AreEqual(expectedImportedWorkItemCount, createdCount,
-                $"Expected {expectedImportedWorkItemCount} imported work items to be created in temporary project '{lifecycleRecord.ProjectName}', " +
-                $"but baseline={baselineWorkItemCount}, final={importedCount}, created={createdCount}.");
-        }
-        finally
-        {
-            if (!string.IsNullOrWhiteSpace(runtimeConfigPath) && File.Exists(runtimeConfigPath))
-                File.Delete(runtimeConfigPath);
-
-            if (lifecycleRecord is not null)
-                await lifecycleService.TeardownAsync(lifecycleRecord, CancellationToken.None);
-        }
+        var imported = await run.ReadItemsAsync(run.Environment.TargetOrganisation, target);
+        Assert.AreEqual(expectedImportedWorkItemCount, imported.Count,
+            $"Expected {expectedImportedWorkItemCount} imported work items in '{target}', found {imported.Count}.");
     }
 
-    private static async Task<ProjectLifecycleRecord> CreateTemporaryAzureDevOpsProjectAsync(
-        IProjectLifecycleService lifecycleService,
-        string organisationUrl,
-        string accessToken,
-        string? preferredProcessName,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// When the provenance field configured in <c>WorkItemResolutionStrategy.FieldName</c> does not
+    /// exist in the target project (TF51005), the CLI exits non-zero, writes <c>errors.json</c> and
+    /// creates nothing. A fresh per-run target project never has <c>Custom.ReflectedWorkItemId</c>.
+    /// </summary>
+    [TestCategory("SystemTest")]
+    [TestCategory("SystemTest_Live")]
+    [TestMethod]
+    public async Task Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson()
     {
-        if (!string.IsNullOrWhiteSpace(preferredProcessName))
-        {
-            var requestedContext = CreateAzureDevOpsLifecycleContext(organisationUrl, accessToken, preferredProcessName);
-            var requestedRecord = await lifecycleService.CreateAsync(requestedContext, cancellationToken);
-            if (requestedRecord.CreateResult == ProjectLifecycleCreateResult.Succeeded)
-                return requestedRecord;
+        // ── Arrange: this run's own target project ─────────────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson), sides: LiveRunSides.Target);
+        var target = run.Environment.Projects.Target;
 
-            Assert.Fail($"Lifecycle setup failed for explicitly requested process '{preferredProcessName}': {requestedRecord.CreateFailureReason}");
-        }
+        // ── Act ───────────────────────────────────────────────────────────
+        var result = await run.RunScenarioAsync(
+            nameof(Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson),
+            "scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture-FieldMissing.json",
+            TimeSpan.FromSeconds(90));
 
-        var processCandidates = new List<string>();
-        processCandidates.Add("Agile");
-        processCandidates.Add("Scrum");
-        processCandidates.Add("CMMI");
-        processCandidates.AddRange(
-            await GetAvailableProcessNamesAsync(organisationUrl, accessToken, cancellationToken));
+        // ── Assert ────────────────────────────────────────────────────────
+        Assert.IsFalse(result.TimedOut, "CLI timed out.");
+        Assert.AreNotEqual(0, result.ExitCode,
+            "CLI should exit non-zero when the provenance field is missing (TF51005).");
 
-        ProjectLifecycleRecord? lastFailure = null;
-        foreach (var processName in processCandidates.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            var context = CreateAzureDevOpsLifecycleContext(organisationUrl, accessToken, processName);
-            var record = await lifecycleService.CreateAsync(context, cancellationToken);
-            if (record.CreateResult == ProjectLifecycleCreateResult.Succeeded)
-                return record;
+        var errorsJsonFiles = Directory.GetFiles(result.OutputDirectory, "errors.json", SearchOption.AllDirectories);
+        Assert.IsTrue(errorsJsonFiles.Length > 0,
+            $"errors.json was not found anywhere under '{result.OutputDirectory}'. " +
+            "JobPlanOrchestrator should write it on any blocking task failure.");
 
-            lastFailure = record;
-            if (record.CreateFailureReason?.IndexOf("disabled", StringComparison.OrdinalIgnoreCase) >= 0)
-                continue;
+        var errorsJson = File.ReadAllText(errorsJsonFiles[0]);
+        Console.WriteLine("=== errors.json ===");
+        Console.WriteLine(errorsJson);
+        StringAssert.Contains(errorsJson, "errors", "errors.json must contain an 'errors' array.");
+        StringAssert.Contains(errorsJson, "MigrationException",
+            "errors.json exceptionType should be MigrationException for TF51005.");
+        StringAssert.Contains(errorsJson, "ReflectedWorkItemId",
+            "errors.json message should reference the missing field name.");
 
-            Assert.Fail($"Lifecycle setup failed for process '{processName}': {record.CreateFailureReason}");
-        }
-
-        Assert.Fail($"Lifecycle setup failed for all candidate processes. Last failure: {lastFailure?.CreateFailureReason}");
-        return null!;
+        var created = await run.ReadItemsAsync(run.Environment.TargetOrganisation, target);
+        Assert.AreEqual(0, created.Count, $"Field-missing failure must not create work items in '{target}'.");
     }
 
-
-    private static async Task<IReadOnlyList<string>> GetAvailableProcessNamesAsync(
-        string organisationUrl,
-        string accessToken,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// Imports the two-item fixture package into this run's own target project through the
+    /// TeamFoundationServer connector (Object Model, net481 agent). The project uses the Scrum
+    /// process, so the fixture's User Story maps to Product Backlog Item; resolution uses
+    /// TargetHyperlink because a fresh project has no custom provenance field.
+    /// </summary>
+    [TestCategory("SystemTest")]
+    [TestCategory("SystemTest_Live")]
+    [TestMethod]
+    [Timeout(300000)]
+    public async Task Queue_Import_TFS_Fixture_CreatesIdmap()
     {
-        var endpoint = new OrganisationEndpoint
-        {
-            Type = "AzureDevOpsServices",
-            ResolvedUrl = organisationUrl,
-            Authentication = new OrganisationEndpointAuthentication
-            {
-                Type = AuthenticationType.AccessToken,
-                ResolvedAccessToken = accessToken
-            }
-        };
+        // ── Arrange: this run's own target project (Scrum) ─────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Queue_Import_TFS_Fixture_CreatesIdmap), process: "Scrum", sides: LiveRunSides.Target);
+        var target = run.Environment.Projects.Target;
 
-        var clientFactory = new TestAzureDevOpsClientFactory();
-        var processClient = await clientFactory.CreateProcessClientAsync(endpoint, cancellationToken);
-        var processes = await processClient.GetListOfProcessesAsync(cancellationToken: cancellationToken);
-        return processes
-            .Select(p => p.Name)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        // ── Act ───────────────────────────────────────────────────────────
+        var result = await run.RunScenarioAsync(
+            nameof(Queue_Import_TFS_Fixture_CreatesIdmap),
+            "scenarios/SystemTest-Live-Import-TFS-WorkItems-Fixture.json",
+            TimeSpan.FromSeconds(240));
+
+        // ── Assert ────────────────────────────────────────────────────────
+        Assert.IsFalse(result.TimedOut, "CLI timed out.");
+        Assert.AreEqual(0, result.ExitCode, $"CLI exited with code {result.ExitCode}. Check STDOUT/STDERR above.");
+
+        var idmapFiles = Directory.GetFiles(result.OutputDirectory, "idmap.db", SearchOption.AllDirectories);
+        Assert.IsTrue(idmapFiles.Length > 0,
+            $"idmap.db was not found anywhere under {result.OutputDirectory} — import may not have processed any work items.");
+
+        var imported = await run.ReadItemsAsync(run.Environment.TargetOrganisation, target);
+        Assert.AreEqual(2, imported.Count, $"Expected 2 imported work items in '{target}', found {imported.Count}.");
     }
 
-    private static async Task<HashSet<string>> GetWorkItemTypeNamesAsync(
-        string organisationUrl,
-        string accessToken,
+    // ── Live test helpers ──────────────────────────────────────────────────
+
+    private static void ApplyFixtureImportMapping(
+        JsonObject migrationPlatform,
         string projectName,
-        CancellationToken cancellationToken)
+        string sourceType,
+        string targetType,
+        string sourceState,
+        string targetState)
     {
-        var endpoint = new OrganisationEndpoint
+        var processing = migrationPlatform["Modules"]?["WorkItems"]?["Processing"]?.AsObject()
+            ?? throw new InvalidOperationException("Scenario does not contain Modules.WorkItems.Processing.");
+        processing["WorkItemResolutionStrategy"] = new JsonObject
         {
-            Type = "AzureDevOpsServices",
-            ResolvedUrl = organisationUrl,
-            Authentication = new OrganisationEndpointAuthentication
-            {
-                Type = AuthenticationType.AccessToken,
-                ResolvedAccessToken = accessToken
-            }
+            ["Strategy"] = "TargetHyperlink",
+            ["UrlPattern"] = string.Empty,
         };
-
-        var clientFactory = new TestAzureDevOpsClientFactory();
-        var workItemClient = await clientFactory.CreateWorkItemClientAsync(endpoint, cancellationToken);
-        var workItemTypes = await workItemClient.GetWorkItemTypesAsync(projectName, cancellationToken: cancellationToken);
-
-        return workItemTypes
-            .Select(type => type.Name)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name.Trim())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static async Task<string?> TryResolveProcessNameForExistingProjectAsync(
-        string organisationUrl,
-        string accessToken,
-        string? existingProjectName,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(existingProjectName))
-            return null;
-
-        var endpoint = new OrganisationEndpoint
+        migrationPlatform["Tools"] = new JsonObject
         {
-            Type = "AzureDevOpsServices",
-            ResolvedUrl = organisationUrl,
-            Authentication = new OrganisationEndpointAuthentication
+            ["FieldTransform"] = new JsonObject
             {
-                Type = AuthenticationType.AccessToken,
-                ResolvedAccessToken = accessToken
-            }
-        };
-
-        var clientFactory = new TestAzureDevOpsClientFactory();
-        var projectClient = await clientFactory.CreateProjectClientAsync(endpoint, cancellationToken);
-        var processClient = await clientFactory.CreateProcessClientAsync(endpoint, cancellationToken);
-
-        var existingProject = await projectClient.GetProject(
-            existingProjectName,
-            includeCapabilities: true,
-            includeHistory: false,
-            userState: null);
-        if (existingProject.Capabilities is null)
-            return null;
-
-        if (!existingProject.Capabilities.TryGetValue(
-                TeamProjectCapabilitiesConstants.ProcessTemplateCapabilityName,
-                out var processCapability))
-            return null;
-
-        if (!processCapability.TryGetValue(
-                TeamProjectCapabilitiesConstants.ProcessTemplateCapabilityTemplateTypeIdAttributeName,
-                out var processTypeId) ||
-            !Guid.TryParse(processTypeId, out var processTypeGuid))
-            return null;
-
-        var processes = await processClient.GetListOfProcessesAsync(cancellationToken: cancellationToken);
-        var process = processes.FirstOrDefault(p => p.TypeId == processTypeGuid);
-        return process?.Name;
-    }
-
-    private static ProjectLifecycleContext CreateAzureDevOpsLifecycleContext(
-        string organisationUrl,
-        string accessToken,
-        string processName)
-    {
-        return new ProjectLifecycleContext
-        {
-            RunId = Guid.NewGuid().ToString("N"),
-            ConnectorType = "AzureDevOpsServices",
-            NamePrefix = "importsys",
-            ProcessName = processName,
-            Endpoint = new OrganisationEndpoint
-            {
-                Type = "AzureDevOpsServices",
-                ResolvedUrl = organisationUrl,
-                Authentication = new OrganisationEndpointAuthentication
+                ["Enabled"] = true,
+                ["TransformGroups"] = new JsonArray
                 {
-                    Type = AuthenticationType.AccessToken,
-                    ResolvedAccessToken = accessToken
-                }
-            }
+                    new JsonObject
+                    {
+                        ["Name"] = "MapFixtureWorkItemType",
+                        ["Enabled"] = true,
+                        ["Transforms"] = new JsonArray
+                        {
+                            MapValue("System.WorkItemType", sourceType, targetType),
+                            MapValue("System.TeamProject", "FixtureProject", projectName),
+                            MapValue("System.State", sourceState, targetState),
+                        },
+                    },
+                },
+            },
         };
-    }
 
-    private static IProjectLifecycleService CreateAzureDevOpsProjectLifecycleService()
-    {
-        var clientFactory = new TestAzureDevOpsClientFactory();
-        var processProvider = new AzureDevOpsProjectProcessProvider(clientFactory);
-        var processService = new SingleConnectorProjectProcessService(processProvider);
-        var lifecycleProvider = new AzureDevOpsProjectLifecycleProvider(clientFactory, processService);
-
-        return new ProjectLifecycleService(
-            new ProjectLifecycleNameGenerator(),
-            lifecycleProvider,
-            NullLogger<ProjectLifecycleService>.Instance);
-    }
-
-    private static async Task<int> CountWorkItemsInProjectAsync(string organisationUrl, string accessToken, string projectName)
-    {
-        var endpoint = new OrganisationEndpoint
+        static JsonObject MapValue(string field, string from, string to) => new()
         {
-            Type = "AzureDevOpsServices",
-            ResolvedUrl = organisationUrl,
-            Authentication = new OrganisationEndpointAuthentication
-            {
-                Type = AuthenticationType.AccessToken,
-                ResolvedAccessToken = accessToken
-            }
+            ["Type"] = "MapValue",
+            ["Enabled"] = true,
+            ["Field"] = field,
+            ["ValueMap"] = new JsonObject { [from] = to },
         };
-
-        var clientFactory = new TestAzureDevOpsClientFactory();
-        var workItemClient = await clientFactory.CreateWorkItemClientAsync(endpoint, CancellationToken.None);
-        var queryResult = await workItemClient.QueryByWiqlAsync(
-            new Wiql { Query = "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project" },
-            project: projectName,
-            cancellationToken: CancellationToken.None);
-
-        return queryResult.WorkItems is null ? 0 : queryResult.WorkItems.Count();
     }
 
     private static string ResolveTargetWorkItemTypeForFixture(
@@ -860,7 +659,7 @@ public class QueueCommandTests
             return "Issue";
 
         Assert.Fail(
-            $"Temporary target project does not contain '{sourceFixtureType}', 'Product Backlog Item', or 'Issue'. " +
+            $"Target project does not contain '{sourceFixtureType}', 'Product Backlog Item', or 'Issue'. " +
             $"Available types: {string.Join(", ", availableTypes.OrderBy(type => type, StringComparer.OrdinalIgnoreCase))}.");
         return sourceFixtureType;
     }
@@ -879,375 +678,29 @@ public class QueueCommandTests
         if (!string.IsNullOrWhiteSpace(fallbackState))
             return fallbackState;
 
-        Assert.Fail("Temporary target project work item type has no available states to map fixture value.");
+        Assert.Fail("Target project work item type has no available states to map fixture value.");
         return sourceFixtureState;
     }
 
-    private static string CreateLiveImportConfigForProject(
-        string projectName,
-        string sourceType,
-        string targetType,
-        string sourceState,
-        string targetState)
+    private static async Task<IReadOnlyCollection<string>> GetWorkItemTypeNamesAsync(OrganisationEndpoint endpoint, string projectName)
     {
-        var templatePath = ResolveScenarioTemplatePath("scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture.json");
-        var tempConfigPath = Path.Combine(
-            Path.GetTempPath(),
-            $"SystemTest-Live-Import-AzureDevOps-{Guid.NewGuid():N}.json");
-
-        var root = JsonNode.Parse(File.ReadAllText(templatePath))
-            ?? throw new InvalidOperationException($"Could not parse scenario template '{templatePath}'.");
-        var migrationPlatform = root["MigrationPlatform"]?.AsObject()
-            ?? throw new InvalidOperationException("Scenario template does not contain MigrationPlatform object.");
-        var target = migrationPlatform["Target"]?.AsObject()
-            ?? throw new InvalidOperationException("Scenario template does not contain Target object.");
-
-        target["Project"] = projectName;
-
-        var processing = migrationPlatform["Modules"]?["WorkItems"]?["Processing"]?.AsObject()
-            ?? throw new InvalidOperationException("Scenario template does not contain Modules.WorkItems.Processing object.");
-        processing["WorkItemResolutionStrategy"] = new JsonObject
-        {
-            ["Strategy"] = "TargetHyperlink",
-            ["UrlPattern"] = string.Empty
-        };
-        migrationPlatform["Tools"] = new JsonObject
-        {
-            ["FieldTransform"] = new JsonObject
-            {
-                ["Enabled"] = true,
-                ["TransformGroups"] = new JsonArray
-                {
-                    new JsonObject
-                    {
-                        ["Name"] = "MapFixtureWorkItemType",
-                        ["Enabled"] = true,
-                        ["Transforms"] = new JsonArray
-                        {
-                            new JsonObject
-                            {
-                                ["Type"] = "MapValue",
-                                ["Enabled"] = true,
-                                ["Field"] = "System.WorkItemType",
-                                ["ValueMap"] = new JsonObject
-                                {
-                                    [sourceType] = targetType
-                                }
-                            },
-                            new JsonObject
-                            {
-                                ["Type"] = "MapValue",
-                                ["Enabled"] = true,
-                                ["Field"] = "System.TeamProject",
-                                ["ValueMap"] = new JsonObject
-                                {
-                                    ["FixtureProject"] = projectName
-                                }
-                            },
-                            new JsonObject
-                            {
-                                ["Type"] = "MapValue",
-                                ["Enabled"] = true,
-                                ["Field"] = "System.State",
-                                ["ValueMap"] = new JsonObject
-                                {
-                                    [sourceState] = targetState
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        };
-
-        File.WriteAllText(
-            tempConfigPath,
-            root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-
-        return tempConfigPath;
+        var client = await new LiveRunClientFactory().CreateWorkItemClientAsync(endpoint);
+        var types = await client.GetWorkItemTypesAsync(projectName);
+        return types
+            .Select(type => type.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static async Task<IReadOnlyCollection<string>> GetWorkItemStateNamesAsync(
-        string organisationUrl,
-        string accessToken,
-        string projectName,
-        string workItemType,
-        CancellationToken cancellationToken)
+    private static async Task<IReadOnlyCollection<string>> GetWorkItemStateNamesAsync(OrganisationEndpoint endpoint, string projectName, string workItemType)
     {
-        var endpoint = new OrganisationEndpoint
-        {
-            Type = "AzureDevOpsServices",
-            ResolvedUrl = organisationUrl,
-            Authentication = new OrganisationEndpointAuthentication
-            {
-                Type = AuthenticationType.AccessToken,
-                ResolvedAccessToken = accessToken
-            }
-        };
-
-        var clientFactory = new TestAzureDevOpsClientFactory();
-        var workItemClient = await clientFactory.CreateWorkItemClientAsync(endpoint, cancellationToken);
-        var typeDefinition = await workItemClient.GetWorkItemTypeAsync(projectName, workItemType, cancellationToken: cancellationToken);
+        var client = await new LiveRunClientFactory().CreateWorkItemClientAsync(endpoint);
+        var typeDefinition = await client.GetWorkItemTypeAsync(projectName, workItemType);
         return typeDefinition.States
             .Select(state => state.Name)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-    }
-
-    private static string ResolveScenarioTemplatePath(string relativePath)
-    {
-        var repoRoot = CliRunner.FindRepoRoot();
-        return Path.Combine(repoRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
-    }
-
-    private static string? TryGetScenarioTargetProjectName(string relativeTemplatePath)
-    {
-        var templatePath = ResolveScenarioTemplatePath(relativeTemplatePath);
-        if (!File.Exists(templatePath))
-            return null;
-
-        var root = JsonNode.Parse(File.ReadAllText(templatePath));
-        return root?["MigrationPlatform"]?["Target"]?["Project"]?.GetValue<string>();
-    }
-
-    private static string? TryGetScenarioSourceProjectName(string relativeTemplatePath)
-    {
-        var templatePath = ResolveScenarioTemplatePath(relativeTemplatePath);
-        if (!File.Exists(templatePath))
-            return null;
-
-        var root = JsonNode.Parse(File.ReadAllText(templatePath));
-        return root?["MigrationPlatform"]?["Source"]?["Project"]?.GetValue<string>();
-    }
-
-    private static string CreateLiveImportFieldMissingConfigForProject(string projectName)
-    {
-        var templatePath = ResolveScenarioTemplatePath("scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture-FieldMissing.json");
-        var tempConfigPath = Path.Combine(
-            Path.GetTempPath(),
-            $"SystemTest-Live-Import-AzureDevOps-FieldMissing-{Guid.NewGuid():N}.json");
-
-        var root = JsonNode.Parse(File.ReadAllText(templatePath))
-            ?? throw new InvalidOperationException($"Could not parse scenario template '{templatePath}'.");
-        var migrationPlatform = root["MigrationPlatform"]?.AsObject()
-            ?? throw new InvalidOperationException("Scenario template does not contain MigrationPlatform object.");
-        var target = migrationPlatform["Target"]?.AsObject()
-            ?? throw new InvalidOperationException("Scenario template does not contain Target object.");
-
-        target["Project"] = projectName;
-
-        File.WriteAllText(
-            tempConfigPath,
-            root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-
-        return tempConfigPath;
-    }
-
-    private sealed class SingleConnectorProjectProcessService : IProjectProcessService
-    {
-        private readonly IProjectProcessProvider _provider;
-
-        public SingleConnectorProjectProcessService(IProjectProcessProvider provider)
-            => _provider = provider ?? throw new ArgumentNullException(nameof(provider));
-
-        public Task<string> ResolveProcessTypeIdAsync(ProjectLifecycleContext context, CancellationToken cancellationToken)
-            => _provider.ResolveProcessTypeIdAsync(context, cancellationToken);
-    }
-
-    private sealed class TestAzureDevOpsClientFactory : IAzureDevOpsClientFactory
-    {
-        public Task<ProjectHttpClient> CreateProjectClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<ProjectHttpClient>(cancellationToken);
-
-        public Task<WorkItemTrackingHttpClient> CreateWorkItemClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<WorkItemTrackingHttpClient>(cancellationToken);
-
-        public Task<GitHttpClient> CreateGitClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<GitHttpClient>(cancellationToken);
-
-        public Task<TeamHttpClient> CreateTeamClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<TeamHttpClient>(cancellationToken);
-
-        public Task<WorkHttpClient> CreateWorkClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<WorkHttpClient>(cancellationToken);
-
-        public Task<OperationsHttpClient> CreateOperationsClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<OperationsHttpClient>(cancellationToken);
-
-        public Task<WorkItemTrackingProcessHttpClient> CreateProcessClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<WorkItemTrackingProcessHttpClient>(cancellationToken);
-
-        public Task<Microsoft.VisualStudio.Services.Identity.Client.IdentityHttpClient> CreateIdentityClientAsync(OrganisationEndpoint endpoint, CancellationToken cancellationToken = default)
-            => CreateConnection(endpoint).GetClientAsync<Microsoft.VisualStudio.Services.Identity.Client.IdentityHttpClient>(cancellationToken);
-
-        private static VssConnection CreateConnection(OrganisationEndpoint endpoint)
-        {
-            var pat = endpoint.Authentication.ResolvedAccessToken;
-            VssCredentials credentials = string.IsNullOrWhiteSpace(pat)
-                ? new VssCredentials()
-                : (VssCredentials)new VssBasicCredential(string.Empty, pat);
-            return new VssConnection(new Uri(endpoint.ResolvedUrl), credentials);
-        }
-    }
-
-    /// <summary>
-    /// Verifies that when the provenance field configured in <c>WorkItemResolutionStrategy.FieldName</c>
-    /// does not exist in the target project (TF51005), the CLI exits non-zero and writes
-    /// <c>errors.json</c> to the package root with a <c>ValidationError</c> category entry.
-    /// Uses the same ADO fixture config as <see cref="Queue_Import_ADO_Fixture_CreatesIdmap"/>.
-    /// Requires <c>AZDEVOPS_SYSTEM_TEST_ORG</c> and <c>AZDEVOPS_SYSTEM_TEST_PAT</c> to be set,
-    /// and the target project must NOT have the <c>Custom.ReflectedWorkItemId</c> field.
-    /// </summary>
-    [TestCategory("SystemTest")]
-    [TestCategory("SystemTest_Live")]
-    [TestMethod]
-    public async Task Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson()
-    {
-        // ── Guard ─────────────────────────────────────────────────────────
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test skipped: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/live-system-testing-guide.md for setup instructions.");
-            return;
-        }
-
-        ProjectLifecycleRecord? lifecycleRecord = null;
-        var lifecycleService = CreateAzureDevOpsProjectLifecycleService();
-        string? runtimeConfigPath = null;
-        try
-        {
-            var preferredProcessName = await TryResolveProcessNameForExistingProjectAsync(
-                orgEnv,
-                patEnv,
-                Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PROJECT") ?? TryGetScenarioTargetProjectName("scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture-FieldMissing.json"),
-                CancellationToken.None);
-
-            lifecycleRecord = await CreateTemporaryAzureDevOpsProjectAsync(
-                lifecycleService,
-                orgEnv,
-                patEnv,
-                preferredProcessName,
-                CancellationToken.None);
-
-            runtimeConfigPath = CreateLiveImportFieldMissingConfigForProject(lifecycleRecord.ProjectName);
-            var baselineWorkItemCount = await CountWorkItemsInProjectAsync(orgEnv, patEnv, lifecycleRecord.ProjectName);
-
-            // ── Act ───────────────────────────────────────────────────────────
-            var result = await CliRunner.RunTestAsync(
-                testName: nameof(Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson),
-                args: ["queue", "--config", runtimeConfigPath, "--force-fresh"],
-                timeout: TimeSpan.FromSeconds(55),
-                cleanOutputFolder: true);
-            var outputDir = result.OutputDirectory;
-
-            Console.WriteLine("=== STDOUT ===");
-            Console.WriteLine(result.StandardOutput);
-            if (!string.IsNullOrEmpty(result.StandardError))
-            {
-                Console.WriteLine("=== STDERR ===");
-                Console.WriteLine(result.StandardError);
-            }
-
-            // ── Assert ────────────────────────────────────────────────────────
-            Assert.IsFalse(result.TimedOut, "CLI timed out.");
-            Assert.AreNotEqual(0, result.ExitCode,
-                "CLI should exit non-zero when the provenance field is missing (TF51005).");
-
-            var errorsJsonFiles = Directory.GetFiles(outputDir, "errors.json", SearchOption.AllDirectories);
-            Assert.IsTrue(errorsJsonFiles.Length > 0,
-                $"errors.json was not found anywhere under '{outputDir}'. " +
-                "JobPlanOrchestrator should write it on any blocking task failure.");
-            var errorsJsonPath = errorsJsonFiles[0];
-
-            var errorsJson = File.ReadAllText(errorsJsonPath);
-            Console.WriteLine("=== errors.json ===");
-            Console.WriteLine(errorsJson);
-
-            StringAssert.Contains(errorsJson, "errors",
-                "errors.json must contain an 'errors' array.");
-            StringAssert.Contains(errorsJson, "MigrationException",
-                "errors.json exceptionType should be MigrationException for TF51005.");
-            StringAssert.Contains(errorsJson, "ReflectedWorkItemId",
-                "errors.json message should reference the missing field name.");
-
-            var finalWorkItemCount = await CountWorkItemsInProjectAsync(orgEnv, patEnv, lifecycleRecord.ProjectName);
-            Assert.AreEqual(baselineWorkItemCount, finalWorkItemCount,
-                $"Field-missing failure must not create work items in temporary project '{lifecycleRecord.ProjectName}'.");
-        }
-        finally
-        {
-            if (!string.IsNullOrWhiteSpace(runtimeConfigPath) && File.Exists(runtimeConfigPath))
-                File.Delete(runtimeConfigPath);
-
-            if (lifecycleRecord is not null)
-                await lifecycleService.TeardownAsync(lifecycleRecord, CancellationToken.None);
-        }
-    }
-
-    /// <summary>
-    /// Runs <c>devopsmigration queue --config scenarios/SystemTest-Live-Import-TFS-WorkItems-Fixture.json --force-fresh</c>
-    /// as a subprocess against a live TeamFoundationServer target, using the pre-built fixture zip.
-    /// Verifies the CLI exits zero and the idmap checkpoint database is created.
-    /// Requires <c>AZDEVOPS_SYSTEM_TEST_ORG</c> and <c>AZDEVOPS_SYSTEM_TEST_PAT</c> to be set.
-    /// See <c>scenarios/testdata/catalogue.json</c> for fixture details.
-    /// </summary>
-    /// <remarks>
-    /// NOTE: The ADO and TFS credentials used for system testing are IDENTICAL.
-    /// <c>AZDEVOPS_SYSTEM_TEST_ORG</c> holds the TFS collection URL and <c>AZDEVOPS_SYSTEM_TEST_PAT</c>
-    /// holds the PAT for both ADO and TFS test targets. Do not introduce separate TFS_* env vars.
-    /// </remarks>
-    [TestCategory("SystemTest")]
-    [TestCategory("SystemTest_Live")]
-    [TestMethod]
-    [Timeout(120000)]
-    public async Task Queue_Import_TFS_Fixture_CreatesIdmap()
-    {
-        // ── Guard ─────────────────────────────────────────────────────────
-        // NOTE: ADO and TFS test credentials are identical — use AZDEVOPS_SYSTEM_TEST_* for both.
-        var tfsUrlEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var tfsPatEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(tfsUrlEnv) || string.IsNullOrEmpty(tfsPatEnv))
-        {
-            Assert.Fail(
-                "System test failed: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "These credentials are shared between ADO and TFS test targets. " +
-                "See docs/live-system-testing-guide.md for setup instructions.");
-            return;
-        }
-
-        // ── Act ───────────────────────────────────────────────────────────
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Queue_Import_TFS_Fixture_CreatesIdmap),
-            args: ["queue", "--config", "scenarios/SystemTest-Live-Import-TFS-WorkItems-Fixture.json", "--force-fresh"],
-            timeout: TimeSpan.FromSeconds(90),
-            cleanOutputFolder: true);
-        var outputDir = result.OutputDirectory;
-
-        Console.WriteLine("=== STDOUT ===");
-        Console.WriteLine(result.StandardOutput);
-        if (!string.IsNullOrEmpty(result.StandardError))
-        {
-            Console.WriteLine("=== STDERR ===");
-            Console.WriteLine(result.StandardError);
-        }
-
-        // ── Assert ────────────────────────────────────────────────────────
-        Assert.IsFalse(result.TimedOut, "CLI timed out.");
-        Assert.AreEqual(0, result.ExitCode,
-            $"CLI exited with code {result.ExitCode}. Check STDOUT/STDERR above.");
-
-        var combinedOutput = result.StandardOutput + result.StandardError;
-        Assert.IsTrue(
-            combinedOutput.Contains("import complete", StringComparison.OrdinalIgnoreCase) ||
-            combinedOutput.Contains("work item", StringComparison.OrdinalIgnoreCase),
-            "Expected CLI import progress message not found in output.");
-
-        var idmapFiles = Directory.GetFiles(outputDir, "idmap.db", SearchOption.AllDirectories);
-        Assert.IsTrue(idmapFiles.Length > 0,
-            $"idmap.db was not found anywhere under {outputDir} — import may not have processed any work items.");
     }
 }

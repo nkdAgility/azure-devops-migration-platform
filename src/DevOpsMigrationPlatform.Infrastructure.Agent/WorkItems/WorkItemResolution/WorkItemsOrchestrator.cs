@@ -826,9 +826,17 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
     // Import: filtering
     // -------------------------------------------------------------------------
 
+    /// <summary>
+    /// Works out which work items pass the filter scopes, using each work item's current value of every
+    /// filtered field. A revision holds only the fields it changed, so values are carried forward across
+    /// the work item's revisions in order (#226). Only the filtered fields are kept per work item.
+    /// </summary>
     private async Task<HashSet<int>> BuildFilteredWorkItemIdSetAsync(WorkItemRevisionJobScope scope, CancellationToken ct)
     {
-        var lastRevisionFolderByWorkItem = new Dictionary<int, string>();
+        var filterOptions = scope.FilterOptions!;
+        var filteredFields = new HashSet<string>(filterOptions.Select(f => f.FieldName), StringComparer.OrdinalIgnoreCase);
+        var currentValues = new Dictionary<int, Dictionary<string, object?>>();
+
         await foreach (var folderPath in EnumerateRevisionFoldersAsync(scope, ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
@@ -841,54 +849,55 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
             if (workItemId <= 0)
                 continue;
 
-            lastRevisionFolderByWorkItem[workItemId] = folderPath;
+            if (!currentValues.TryGetValue(workItemId, out var values))
+            {
+                values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                currentValues[workItemId] = values;
+            }
+
+            var revision = await ReadRevisionAsync(scope, folderPath, ct).ConfigureAwait(false);
+            if (revision is null)
+                continue;
+
+            foreach (var field in revision.Fields)
+            {
+                if (filteredFields.Contains(field.ReferenceName))
+                    values[field.ReferenceName] = field.Value;
+            }
         }
 
         var includedIds = new HashSet<int>();
-        foreach (var entry in lastRevisionFolderByWorkItem)
+        foreach (var entry in currentValues)
         {
             ct.ThrowIfCancellationRequested();
-            var workItemId = entry.Key;
-            var folderPath = entry.Value;
-            if (await RevisionFolderPassesFilterAsync(scope, workItemId, folderPath, scope.FilterOptions!, ct).ConfigureAwait(false))
-                includedIds.Add(workItemId);
+            if (PassesFilters(entry.Key, entry.Value, filterOptions))
+                includedIds.Add(entry.Key);
         }
 
         return includedIds;
     }
 
-    private async Task<bool> RevisionFolderPassesFilterAsync(
-        WorkItemRevisionJobScope scope,
-        int workItemId,
-        string folderPath,
-        IReadOnlyList<WorkItemFieldFilterOptions> filterOptions,
-        CancellationToken ct)
+    private async Task<WorkItemRevision?> ReadRevisionAsync(WorkItemRevisionJobScope scope, string folderPath, CancellationToken ct)
     {
         var json = await ReadPackageTextAsync(scope, CombineFolderFile(folderPath, "revision.json"), ct).ConfigureAwait(false);
         if (json is null)
-            return false;
-
-        WorkItemRevision? revision = null;
-        try
-        {
-            revision = JsonSerializer.Deserialize<WorkItemRevision>(json, s_jsonOptions);
-        }
-        catch
-        {
-            return false;
-        }
-
-        if (revision is null)
-            return false;
-
-        var fields = revision.Fields.ToDictionary(
-            f => f.ReferenceName,
-            f => (object?)f.Value);
-        var fetchedItem = new FetchedWorkItem(workItemId, fields);
+            return null;
 
         try
         {
-            return WorkItemFieldFilterEvaluator.PassesFilters(fetchedItem, filterOptions);
+            return JsonSerializer.Deserialize<WorkItemRevision>(json, s_jsonOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private bool PassesFilters(int workItemId, Dictionary<string, object?> values, IReadOnlyList<WorkItemFieldFilterOptions> filterOptions)
+    {
+        try
+        {
+            return WorkItemFieldFilterEvaluator.PassesFilters(new FetchedWorkItem(workItemId, values), filterOptions);
         }
         catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
         {
@@ -898,7 +907,6 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
             return false;
         }
     }
-
     // -------------------------------------------------------------------------
     // Import: comment folder handling
     // -------------------------------------------------------------------------

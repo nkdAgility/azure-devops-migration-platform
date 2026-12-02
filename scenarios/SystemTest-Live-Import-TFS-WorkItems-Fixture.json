@@ -15,11 +15,11 @@
     "Mode": "Import",
     "Target": {
       "Type": "TeamFoundationServer",
-      "Url": "$ENV:AZDEVOPS_SYSTEM_TEST_ORG",
-      "Project": "migrationTest5",
+      "Url": "$ENV:TARGET_ORG_URL",
+      "Project": "TargetProject",
       "Authentication": {
         "Type": "AccessToken",
-        "AccessToken": "$ENV:AZDEVOPS_SYSTEM_TEST_PAT"
+        "AccessToken": "$ENV:TARGET_PAT"
       }
     },
     "Package": {
@@ -43,8 +43,8 @@
         },
         "Processing": {
           "WorkItemResolutionStrategy": {
-            "Strategy": "TargetField",
-            "FieldName": "nkdScrum.ReflectedWorkItemId"
+            "Strategy": "TargetHyperlink",
+            "UrlPattern": ""
           }
         }
       }

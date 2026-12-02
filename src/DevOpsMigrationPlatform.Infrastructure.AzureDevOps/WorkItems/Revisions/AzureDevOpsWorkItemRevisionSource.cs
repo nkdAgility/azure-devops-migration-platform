@@ -125,12 +125,16 @@ internal sealed class AzureDevOpsWorkItemRevisionSource : IWorkItemRevisionSourc
         }
     }
 
-    private static RawWorkItemRevisionData ToRaw(WorkItem wi)
+    internal static RawWorkItemRevisionData ToRaw(WorkItem wi)
     {
         var fields = new Dictionary<string, object?>(wi.Fields?.Count ?? 0);
         if (wi.Fields is not null)
             foreach (var kvp in wi.Fields)
-                fields[kvp.Key] = kvp.Value;
+                // Identity fields arrive as SDK IdentityRef objects; the package stores the unique
+                // name, which identity translation keys on and Azure DevOps accepts on write.
+                fields[kvp.Key] = kvp.Value is Microsoft.VisualStudio.Services.WebApi.IdentityRef identity
+                    ? identity.UniqueName ?? identity.DisplayName
+                    : kvp.Value;
 
         var relations = new List<RawWorkItemRelation>(wi.Relations?.Count ?? 0);
         if (wi.Relations is not null)

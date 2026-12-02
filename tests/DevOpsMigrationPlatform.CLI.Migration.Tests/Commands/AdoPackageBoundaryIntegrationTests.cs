@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Linq;
 using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
+using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities.LiveRun;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DevOpsMigrationPlatform.CLI.Migration.Tests.Commands;
@@ -18,21 +19,12 @@ public class AdoPackageBoundaryIntegrationTests
     [TestMethod]
     public async Task Queue_Export_ADO_WritesAuthoritativeAndProjectScopedPackageState()
     {
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test skipped: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/contributors.md for setup instructions.");
-            return;
-        }
+        // ── Arrange: this run's own seeded source project ──────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Queue_Export_ADO_WritesAuthoritativeAndProjectScopedPackageState), sides: LiveRunSides.Source);
+        await run.SeedWorkItemsAsync(count: 3);
 
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Queue_Export_ADO_WritesAuthoritativeAndProjectScopedPackageState),
-            args: ["queue", "--config", "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", "--force-fresh"],
-            timeout: TimeSpan.FromMinutes(18),
-            cleanOutputFolder: true);
+        // ── Act ───────────────────────────────────────────────────────────
+        var result = await run.RunScenarioAsync(nameof(Queue_Export_ADO_WritesAuthoritativeAndProjectScopedPackageState), "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", TimeSpan.FromMinutes(8));
         var outputDir = result.OutputDirectory;
 
         Assert.IsFalse(result.TimedOut, "CLI timed out.");

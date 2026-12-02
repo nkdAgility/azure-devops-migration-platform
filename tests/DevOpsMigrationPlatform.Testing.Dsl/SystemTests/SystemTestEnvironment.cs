@@ -11,8 +11,8 @@ namespace DevOpsMigrationPlatform.Testing.Dsl.SystemTests;
 /// </summary>
 public sealed class SystemTestEnvironment : IDisposable
 {
-    private const string OrgEnvVar = "AZDEVOPS_SYSTEM_TEST_ORG";
-    private const string PatEnvVar = "AZDEVOPS_SYSTEM_TEST_PAT";
+    private const string OrgEnvVar = "LIVE_RUN_ORG";
+    private const string PatEnvVar = "LIVE_RUN_TOKEN";
 
     private readonly string? _previousOrg;
     private readonly string? _previousPat;
@@ -73,7 +73,7 @@ public sealed class SystemTestEnvironment : IDisposable
         if (string.IsNullOrWhiteSpace(OrgUrl))
         {
             Assert.Fail(
-                "System test cannot run: AZDEVOPS_SYSTEM_TEST_ORG is not set. " +
+                "System test cannot run: LIVE_RUN_ORG is not set. " +
                 "See docs/contributors.md for setup instructions.");
         }
     }
@@ -87,7 +87,7 @@ public sealed class SystemTestEnvironment : IDisposable
         if (!IsConfigured)
         {
             Assert.Fail(
-                "System test cannot run: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT " +
+                "System test cannot run: LIVE_RUN_ORG and LIVE_RUN_TOKEN " +
                 "must both be set. See docs/contributors.md for setup instructions.");
         }
     }
@@ -102,7 +102,7 @@ public sealed class SystemTestEnvironment : IDisposable
         {
             Assert.Fail(
                 $"System test cannot run: PAT for organisation '{OrgUrl}' is invalid (too short). " +
-                "Verify AZDEVOPS_SYSTEM_TEST_PAT token has required permissions. " +
+                "Verify LIVE_RUN_TOKEN token has required permissions. " +
                 "See docs/contributors.md troubleshooting section.");
         }
     }

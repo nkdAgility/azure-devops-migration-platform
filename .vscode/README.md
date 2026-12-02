@@ -75,8 +75,8 @@ This directory contains VS Code launch configurations to easily run and test the
 3. **Add environment variables** - Add `env` section:
    ```json
    "env": {
-       "AZDEVOPS_SYSTEM_TEST_ORG": "https://dev.azure.com/yourorg",
-       "AZDEVOPS_SYSTEM_TEST_PAT": "your-token"
+       "SOURCE_ORG_URL": "https://dev.azure.com/nkdagility-adomt-source", "SOURCE_PROJECT": "adpe2e-<your-run-id>-src",
+       "SOURCE_PAT": "<Entra token from az account get-access-token>"
    }
    ```
 

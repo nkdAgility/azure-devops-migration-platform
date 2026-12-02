@@ -6,6 +6,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
+using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities.LiveRun;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DevOpsMigrationPlatform.CLI.Migration.Tests.Commands;
@@ -28,33 +29,13 @@ public class MigrationExportCommandTests
     [TestMethod]
     public async Task Export_ADO_WritesRevisions()
     {
-        // ── Guard ─────────────────────────────────────────────────────────
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test skipped: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/contributors.md for setup instructions.");
-            return;
-        }
+        // ── Arrange: this run's own seeded source project ──────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Export_ADO_WritesRevisions), sides: LiveRunSides.Source);
+        await run.SeedWorkItemsAsync(count: 3);
 
-        // ── Act — run the CLI exactly as the launch profile does ────────
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Export_ADO_WritesRevisions),
-            args: ["queue", "--config", "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", "--force-fresh"],
-            timeout: TimeSpan.FromMinutes(18),
-            cleanOutputFolder: true);
+        // ── Act ───────────────────────────────────────────────────────────
+        var result = await run.RunScenarioAsync(nameof(Export_ADO_WritesRevisions), "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", TimeSpan.FromMinutes(8));
         var outputDir = result.OutputDirectory;
-
-        // Always dump output so failures are diagnosable in test results.
-        Console.WriteLine("=== STDOUT ===");
-        Console.WriteLine(result.StandardOutput);
-        if (!string.IsNullOrEmpty(result.StandardError))
-        {
-            Console.WriteLine("=== STDERR ===");
-            Console.WriteLine(result.StandardError);
-        }
 
         // ── Assert: process outcome ───────────────────────────────────────
         Assert.IsFalse(result.TimedOut,
@@ -122,33 +103,13 @@ public class MigrationExportCommandTests
     [TestMethod]
     public async Task Export_ADO_WritesComments()
     {
-        // ── Guard ─────────────────────────────────────────────────────────
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test skipped: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/contributors.md for setup instructions.");
-            return;
-        }
+        // ── Arrange: this run's own seeded source project ──────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Export_ADO_WritesComments), sides: LiveRunSides.Source);
+        await run.SeedWorkItemsAsync(count: 3);
 
-        // ── Act — run the CLI with comments and embedded images enabled ────
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Export_ADO_WritesComments),
-            args: ["queue", "--config", "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", "--force-fresh"],
-            timeout: TimeSpan.FromMinutes(18),
-            cleanOutputFolder: true);
+        // ── Act ───────────────────────────────────────────────────────────
+        var result = await run.RunScenarioAsync(nameof(Export_ADO_WritesComments), "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", TimeSpan.FromMinutes(8));
         var outputDir = result.OutputDirectory;
-
-        // Always dump output for diagnostics
-        Console.WriteLine("=== STDOUT ===");
-        Console.WriteLine(result.StandardOutput);
-        if (!string.IsNullOrEmpty(result.StandardError))
-        {
-            Console.WriteLine("=== STDERR ===");
-            Console.WriteLine(result.StandardError);
-        }
 
         // ── Assert: process outcome ───────────────────────────────────────
         Assert.IsFalse(result.TimedOut,

@@ -11,19 +11,19 @@ public static class SystemTestErrorMessages
     // Environment configuration error messages
     public static string EnvironmentNotConfigured =>
         "System test skipped: Environment variables not configured. " +
-        "Set AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT to run this test. " +
+        "Set LIVE_RUN_ORG and LIVE_RUN_TOKEN to run this test. " +
         "See docs/contributors.md for setup instructions.";
 
     public static string MissingOrganizationVariable =>
-        "Environment variable 'AZDEVOPS_SYSTEM_TEST_ORG' is not set or is empty.";
+        "Environment variable 'LIVE_RUN_ORG' is not set or is empty.";
 
     public static string MissingTokenVariable =>
-        "Environment variable 'AZDEVOPS_SYSTEM_TEST_PAT' is not set or is empty.";
+        "Environment variable 'LIVE_RUN_TOKEN' is not set or is empty.";
 
     // Authentication and connectivity error messages
     public static string AuthenticationFailed(string organization) =>
         $"Authentication failed for organization '{organization}'. " +
-        "Verify AZDEVOPS_SYSTEM_TEST_PAT token has required permissions. " +
+        "Verify LIVE_RUN_TOKEN token has required permissions. " +
         "See docs/contributors.md troubleshooting section.";
 
     public static string ConnectivityFailed(string organization, string error) =>

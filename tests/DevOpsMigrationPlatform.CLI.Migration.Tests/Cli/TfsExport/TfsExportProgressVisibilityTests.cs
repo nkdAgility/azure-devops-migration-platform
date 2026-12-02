@@ -14,7 +14,7 @@ public sealed class TfsExportProgressVisibilityTests
     /// without a live TFS server. Verifies the CLI output surface (exit code, progress
     /// counters, success confirmation) that would be produced identically for a TFS export.
     /// The TFS-specific connectivity path is separately covered by live system tests that
-    /// require the AZDEVOPS_SYSTEM_TEST_ORG environment variable.
+    /// require the LIVE_RUN_ORG environment variable.
     /// </summary>
     [TestCategory("SystemTest")]
     [TestCategory("SystemTest_Simulated")]

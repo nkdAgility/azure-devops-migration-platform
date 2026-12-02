@@ -230,7 +230,7 @@ public class TfsJobAgentWorkerTests
     public void SetImportEndpointContext_ResolvesAndTrimsEnvironmentBackedTargetUrl()
     {
         const string envName = "DMP_TEST_TFS_IMPORT_URL";
-        Environment.SetEnvironmentVariable(envName, "  https://dev.azure.com/nkdagility-preview/  ");
+        Environment.SetEnvironmentVariable(envName, "  https://dev.azure.com/contoso/  ");
         try
         {
             var worker = CreateWorker();
@@ -239,7 +239,7 @@ public class TfsJobAgentWorkerTests
                 {
                     ["MigrationPlatform:Target:Type"] = "TeamFoundationServer",
                     ["MigrationPlatform:Target:Url"] = $"$ENV:{envName}",
-                    ["MigrationPlatform:Target:Project"] = " migrationTest5 ",
+                    ["MigrationPlatform:Target:Project"] = " FabrikamProject ",
                     ["MigrationPlatform:Target:Authentication:AccessToken"] = " token-value "
                 })
                 .Build();
@@ -258,8 +258,8 @@ public class TfsJobAgentWorkerTests
             var accessor = (ICurrentJobEndpointAccessor?)accessorField.GetValue(worker);
             Assert.IsNotNull(accessor);
             Assert.IsNotNull(accessor.Target);
-            Assert.AreEqual("https://dev.azure.com/nkdagility-preview/", accessor.Target.Url);
-            Assert.AreEqual("migrationTest5", accessor.Target.Project);
+            Assert.AreEqual("https://dev.azure.com/contoso/", accessor.Target.Url);
+            Assert.AreEqual("FabrikamProject", accessor.Target.Project);
         }
         finally
         {

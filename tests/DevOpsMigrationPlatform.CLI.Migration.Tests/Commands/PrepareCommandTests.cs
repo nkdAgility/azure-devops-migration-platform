@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
+using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities.LiveRun;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DevOpsMigrationPlatform.CLI.Migration.Tests.Commands;
@@ -32,35 +33,13 @@ public class PrepareCommandTests
     [TestMethod]
     public async Task Prepare_ADO_WritesProbeFile()
     {
-        // ── Guard ─────────────────────────────────────────────────────────
-        var orgEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG");
-        var patEnv = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT");
-        if (string.IsNullOrEmpty(orgEnv) || string.IsNullOrEmpty(patEnv))
-        {
-            Assert.Fail(
-                "System test skipped: AZDEVOPS_SYSTEM_TEST_ORG and AZDEVOPS_SYSTEM_TEST_PAT must be set. " +
-                "See docs/contributors.md for setup instructions.");
-            return;
-        }
-
-        var testStorage = Path.Combine(CliRunner.TestWorkingFolder, nameof(Prepare_ADO_WritesProbeFile));
-        var outputDir = Path.Combine(CliRunner.FindRepoRoot(), testStorage);
+        // ── Arrange: this run's own seeded source project ──────────────────
+        await using var run = await LiveRun.StartAsync(nameof(Prepare_ADO_WritesProbeFile), sides: LiveRunSides.Source);
+        await run.SeedWorkItemsAsync(count: 3);
 
         // ── Act ───────────────────────────────────────────────────────────
-        var result = await CliRunner.RunTestAsync(
-            testName: nameof(Prepare_ADO_WritesProbeFile),
-            args: ["prepare", "--config", "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json"],
-            timeout: TimeSpan.FromMinutes(4),
-            cleanOutputFolder: true);
-        outputDir = result.OutputDirectory;
-
-        Console.WriteLine("=== STDOUT ===");
-        Console.WriteLine(result.StandardOutput);
-        if (!string.IsNullOrEmpty(result.StandardError))
-        {
-            Console.WriteLine("=== STDERR ===");
-            Console.WriteLine(result.StandardError);
-        }
+        var result = await run.RunScenarioAsync(nameof(Prepare_ADO_WritesProbeFile), "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json", TimeSpan.FromMinutes(4), forceFresh: false, command: "prepare");
+        var outputDir = result.OutputDirectory;
 
         // ── Assert ────────────────────────────────────────────────────────
         Assert.IsFalse(result.TimedOut, "CLI timed out.");

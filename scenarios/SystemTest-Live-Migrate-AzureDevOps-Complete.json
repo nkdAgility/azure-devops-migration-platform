@@ -1,20 +1,7 @@
 {
-  "Diagnostics": {
-    "MinimumLevel": "Information",
-    "ChannelCapacity": 1024,
-    "FlushIntervalMs": 500,
-    "FlushBatchSize": 50,
-    "MaxLogFileSizeMB": 50
-  },
   "MigrationPlatform": {
     "ConfigVersion": "2.0",
     "Mode": "Migrate",
-    "Environment": {
-      "Type": "Standalone",
-      "ControlPlane": {
-        "BaseUrl": "http://localhost:5100"
-      }
-    },
     "Policies": {
       "Retries": {
         "Max": 8
@@ -74,8 +61,6 @@
             "Replacement": "TargetProject"
           }
         ],
-        "AreaLanguageOverride": "Area",
-        "IterationLanguageOverride": "Iteration",
         "AutoCreateNodes": true,
         "SkipOnUnresolvableArea": false,
         "SkipOnUnresolvableIteration": false
@@ -102,53 +87,6 @@
                   "Active": "In Progress",
                   "Resolved": "Done"
                 }
-              }
-            ]
-          },
-          {
-            "Name": "FieldRename",
-            "Enabled": true,
-            "Transforms": [
-              {
-                "Type": "Copy",
-                "SourceField": "Custom.OldField",
-                "TargetField": "Custom.NewField"
-              },
-              {
-                "Type": "SetValue",
-                "Field": "Custom.MigrationFlag",
-                "Value": "Migrated"
-              },
-              {
-                "Type": "SetDefault",
-                "Field": "System.Tags",
-                "DefaultValue": "migrated"
-              },
-              {
-                "Type": "RegexReplace",
-                "Field": "System.Description",
-                "Pattern": "https://old-server/",
-                "Replacement": "https://new-server/"
-              },
-              {
-                "Type": "Format",
-                "SourceFields": [
-                  "System.Title",
-                  "Custom.Ref"
-                ],
-                "TargetField": "System.Title",
-                "FormatString": "[{1}] {0}"
-              },
-              {
-                "Type": "AddTag",
-                "Tag": "migrated"
-              },
-              {
-                "Type": "ConditionalSet",
-                "Condition": "System.State == 'Active'",
-                "Field": "Custom.ActiveFlag",
-                "TrueValue": "yes",
-                "FalseValue": "no"
               }
             ]
           }
@@ -217,8 +155,8 @@
         },
         "Processing": {
           "WorkItemResolutionStrategy": {
-            "Enabled": false,
-            "Strategy": "TargetField",
+            "Enabled": true,
+            "Strategy": "TargetHyperlink",
             "FieldName": "Custom.SourceWorkItemId",
             "UrlPattern": ""
           }

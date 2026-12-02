@@ -21,11 +21,11 @@
     "Mode": "Export",
     "Source": {
       "Type": "AzureDevOpsServices",
-      "Url": "$ENV:AZDEVOPS_SYSTEM_TEST_ORG",
-      "Project": "migrationTest5",
+      "Url": "$ENV:SOURCE_ORG_URL",
+      "Project": "SourceProject",
       "Authentication": {
         "Type": "AccessToken",
-        "AccessToken": "$ENV:AZDEVOPS_SYSTEM_TEST_PAT"
+        "AccessToken": "$ENV:SOURCE_PAT"
       }
     },
     "Package": {

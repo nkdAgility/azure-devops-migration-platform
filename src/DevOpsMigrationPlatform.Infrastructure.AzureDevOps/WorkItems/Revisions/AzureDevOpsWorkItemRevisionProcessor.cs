@@ -96,12 +96,12 @@ internal sealed class AzureDevOpsWorkItemRevisionProcessor : IAzureDevOpsWorkIte
 
         foreach (var kvp in current.Fields)
         {
-            var currentValue = kvp.Value?.ToString();
+            var currentValue = FormatValue(kvp.Value);
 
             // Only include fields that changed relative to the previous revision.
             if (previous is not null &&
                 previous.Fields.TryGetValue(kvp.Key, out var prevValue) &&
-                string.Equals(prevValue?.ToString(), currentValue, StringComparison.Ordinal))
+                string.Equals(FormatValue(prevValue), currentValue, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -115,6 +115,21 @@ internal sealed class AzureDevOpsWorkItemRevisionProcessor : IAzureDevOpsWorkIte
 
         return result;
     }
+
+    /// <summary>
+    /// Culture-independent text for a field value: dates as ISO 8601 (round-trip), numbers with the
+    /// invariant culture, so the package reads the same on every machine and Azure DevOps accepts it
+    /// on import.
+    /// </summary>
+    internal static string? FormatValue(object? value) => value switch
+    {
+        null => null,
+        DateTime dt => (dt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(dt, DateTimeKind.Utc) : dt.ToUniversalTime())
+            .ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+        DateTimeOffset dto => dto.ToUniversalTime().ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+        IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => value.ToString(),
+    };
 
     private static (
         IReadOnlyList<ExternalWorkItemLink> external,

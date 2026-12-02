@@ -39,6 +39,17 @@ Scenario files are pre-built configuration examples in the `scenarios/` folder. 
    devopsmigration queue --config migration.json --follow
    ```
 
+## Live Test Scenarios (`SystemTest-Live-*`)
+
+The `scenarios/SystemTest-Live-*.json` files are templates for the live tests. They never name a real organisation or a fixed project:
+
+- Endpoints use the placeholders `$ENV:SOURCE_ORG_URL`, `$ENV:SOURCE_PAT`, `$ENV:TARGET_ORG_URL` and `$ENV:TARGET_PAT`.
+- Projects are named `SourceProject` and `TargetProject`. That includes area and iteration paths, path mappings and filters, such as `^SourceProject\\Team A`.
+- Inventory and Dependencies scenarios list `SourceProject` under `Organisations[].Projects`.
+
+The `LiveRun` test harness ([live-system-testing-guide.md](live-system-testing-guide.md)) creates fresh `adpe2e-<run-id>-src` and `-tgt` projects for every test. It seeds whatever the scenario selects (for example, the `Team A` area for `SystemTest-Live-Migrate-AzureDevOps-Complete.json`) and writes a copy of the scenario with every placeholder replaced. It refuses to run a copy that still points anywhere else.
+
+**TFS (Object Model) scenarios:** `SystemTest-Live-Export-TFS-*`, `SystemTest-Live-Import-TFS-*` and `SystemTest-Live-Migrate-TFS-AzureDevOps-Complete.json` use the TeamFoundationServer connector against Azure DevOps Services. The Object Model accepts the same Entra token. They need the net481 `TfsMigrationAgent` in the build output, which the Control Plane starts on demand, and Windows. `SystemTest-Live-Import-TFS-WorkItems-Fixture.json` imports into a Scrum-process project, so the fixture's `User Story` maps to `Product Backlog Item`. It uses `TargetHyperlink` resolution because a fresh project has no custom provenance field. `SystemTest-Live-Inventory-TFS-WindowsAuth.json` needs an on-premises TFS server and is not part of the live suite.
 ## How to Modify a Scenario Safely
 
 - Always copy the scenario — never edit the original in `scenarios/`.

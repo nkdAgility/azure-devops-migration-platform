@@ -13,17 +13,17 @@ namespace DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
 /// </summary>
 public class SystemTestConfiguration
 {
-    private const string OrgEnvVar = "AZDEVOPS_SYSTEM_TEST_ORG";
-    private const string TokenEnvVar = "AZDEVOPS_SYSTEM_TEST_PAT";
+    private const string OrgEnvVar = "LIVE_RUN_ORG";
+    private const string TokenEnvVar = "LIVE_RUN_TOKEN";
 
     /// <summary>
-    /// Azure DevOps organization URL from AZDEVOPS_SYSTEM_TEST_ORG
-    /// This should be the complete organization URL (e.g., "https://dev.azure.com/nkdagility-preview")
+    /// Azure DevOps organization URL from LIVE_RUN_ORG
+    /// This should be the complete organization URL (e.g., "https://dev.azure.com/nkdagility-adomt-source")
     /// </summary>
     public string? OrganizationUrl { get; private set; }
 
     /// <summary>
-    /// Personal Access Token from AZDEVOPS_SYSTEM_TEST_PAT
+    /// Personal Access Token from LIVE_RUN_TOKEN
     /// </summary>
     public string? AccessToken { get; private set; }
 

@@ -15,6 +15,8 @@ using Moq;
 namespace DevOpsMigrationPlatform.Infrastructure.Tests.Import;
 
 [TestClass]
+[TestCategory("CodeTest")]
+[TestCategory("IntegrationTests")]
 public class FilterScopeImportTests
 {
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -138,6 +140,29 @@ public class FilterScopeImportTests
 
         // Assert — work item 1 imported because its LAST revision is Active
         ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_ImportsWorkItem_WhenFilteredFieldWasSetInAnEarlierRevision()
+    {
+        // Arrange — #226: revision 0 sets the area; the last revision is a comment that does not
+        // repeat it. The work item is still in TeamA and must be imported.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AreaPath", FilterOperator.Regex, @"^MyOrg\\TeamA"));
+
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Feature1" } });
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 1, fields: new[] { new WorkItemField { ReferenceName = "System.History", Value = "A comment" } });
+        AddRevisionFolder(ctx, wiId: 2, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\Archived\Bug1" } });
+        AddRevisionFolder(ctx, wiId: 2, revIndex: 1, fields: new[] { new WorkItemField { ReferenceName = "System.History", Value = "A comment" } });
+
+        // Act
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert — 1 imported (its current area is TeamA), 2 still skipped
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 2), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [TestCategory("CodeTest")]

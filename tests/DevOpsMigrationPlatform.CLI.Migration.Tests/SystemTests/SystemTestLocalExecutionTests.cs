@@ -2,6 +2,7 @@
 // Copyright (c) Naked Agility Limited
 
 using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
+using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities.LiveRun;
 using DevOpsMigrationPlatform.Testing.Dsl.SystemTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -25,8 +26,8 @@ public sealed class SystemTestLocalExecutionTests
     {
         // Arrange
         using var env = SystemTestEnvironment.WithValidCredentials(
-            orgUrl: Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG")!,
-            pat: Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT")!);
+            orgUrl: LiveRunEnvironment.SourceOrganisationDefault,
+            pat: LiveRun.AcquireToken());
 
         env.FailIfNotConfigured();
 
@@ -54,7 +55,7 @@ public sealed class SystemTestLocalExecutionTests
 
         // Act & Assert — FailIfNotConfigured must throw Assert.Fail (not Inconclusive)
         var ex = Assert.ThrowsExactly<AssertFailedException>(() => env.FailIfNotConfigured());
-        StringAssert.Contains(ex.Message, "AZDEVOPS_SYSTEM_TEST_ORG",
+        StringAssert.Contains(ex.Message, "LIVE_RUN_ORG",
             "Failure message must name the missing variable");
     }
 

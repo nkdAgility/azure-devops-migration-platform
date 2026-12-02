@@ -48,9 +48,9 @@ public sealed class InventoryCliRunner
         };
 
         if (_orgUrl is not null)
-            psi.Environment["AZDEVOPS_SYSTEM_TEST_ORG"] = _orgUrl;
+            psi.Environment["LIVE_RUN_ORG"] = _orgUrl;
         if (_pat is not null)
-            psi.Environment["AZDEVOPS_SYSTEM_TEST_PAT"] = _pat;
+            psi.Environment["LIVE_RUN_TOKEN"] = _pat;
 
         var sw = Stopwatch.StartNew();
         using var process = new Process { StartInfo = psi };

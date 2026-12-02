@@ -10,7 +10,7 @@
 
 **Purpose**: Add the scenario config file and launch entry so the command can be run manually against a real ADO org from day one. No implementation yet.
 
-- [X] T001 Create `scenarios/discovery-dependency-ado-single-project.json` — `DiscoveryOptions`-format config pointing to `$ENV:AZDEVOPS_SYSTEM_TEST_ORG` / `migrationTest5` with PAT from `$ENV:AZDEVOPS_SYSTEM_TEST_PAT` (mirror `scenarios/inventory-ado-single-project.json` structure) — Status: complete
+- [X] T001 Create `scenarios/discovery-dependency-ado-single-project.json` — `DiscoveryOptions`-format config pointing to the source organisation and project placeholders (`$ENV:SOURCE_ORG_URL` / `SourceProject`, rewritten per run by the LiveRun harness, #176) with the token from `$ENV:SOURCE_PAT` (mirror `scenarios/inventory-ado-single-project.json` structure) — Status: complete
 - [X] T002 [P] Add `🔍 Migration CLI: Dependencies (Single Project)` launch entry to `.vscode/launch.json` — args: `discovery dependencies --config scenarios/discovery-dependency-ado-single-project.json`, env: `AZDEVOPS_SYSTEM_TEST_ORG`/`AZDEVOPS_SYSTEM_TEST_PAT`, preLaunchTask: `build-migration-cli` — Status: complete/superseded; completed because superseded by specs/030-module-analiser-refactor + specs/032-icapture-interface
   - Evidence: Queue-based dependencies profile exists (`.vscode/launch.json`), while `Program.cs` exposes `queue` not `discovery dependencies`.
 - [ ] T003 [P] Add `🔍 Migration CLI: Dependencies (WIQL Filter)` launch entry to `.vscode/launch.json` — args: `discovery dependencies --config scenarios/discovery-dependency-ado-single-project.json --wiql "SELECT [System.Id] FROM WorkItems WHERE [System.WorkItemType] = 'User Story'"`, same env as T002 — Status: incomplete

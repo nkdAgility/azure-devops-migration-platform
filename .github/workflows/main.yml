@@ -146,21 +146,23 @@ jobs:
 
       - name: System Test (Live)
         if: ${{ vars.AZURE_TEST_CLIENT_ID != '' && vars.AZURE_TEST_TENANT_ID != '' }}
-        timeout-minutes: 10
+        # Every live test creates, seeds and deletes its own adpe2e-<run-id>-src/-tgt projects in
+        # nkdagility-adomt-source and nkdagility-adomt-target (LiveRun harness, #142/#176).
+        timeout-minutes: 45
         shell: pwsh
         env:
-          AZDEVOPS_SYSTEM_TEST_ORG: ${{ vars.AZDEVOPS_SYSTEM_TEST_ORG }}
+          # Unique per workflow invocation, so two runs never share projects (live-test-environment.md §4).
+          LIVE_RUN_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          # An Entra access token is accepted wherever a PAT is, so the live tests use it unchanged.
-          # It exists only in this step's process environment: it is never written to GITHUB_ENV, so
-          # later steps cannot read it.
+          # An Entra access token is accepted wherever a PAT is. It exists only in this step's process
+          # environment: it is never written to GITHUB_ENV, so later steps cannot read it.
           $token = az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
           if ($LASTEXITCODE -ne 0 -or -not $token) { throw 'Could not get an Azure DevOps token for the test app.' }
           Write-Host "::add-mask::$token"
-          $env:AZDEVOPS_SYSTEM_TEST_PAT = $token
+          $env:LIVE_RUN_TOKEN = $token
           ./build.ps1 -Mode SystemTest_Live
           $code = $LASTEXITCODE
-          $env:AZDEVOPS_SYSTEM_TEST_PAT = $null
+          $env:LIVE_RUN_TOKEN = $null
           az logout 2>$null
           exit $code
 

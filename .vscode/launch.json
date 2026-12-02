@@ -97,8 +97,8 @@
                 "scenarios/SystemTest-Live-Inventory-AzureDevOps-SingleProject.json"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": ".build/teststore/inventory-ado-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -117,8 +117,8 @@
                 "scenarios/SystemTest-Live-Inventory-AzureDevOps-MultiProject.json"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/inventory-ado-multi-project"
             },
             "cwd": "${workspaceFolder}",
@@ -177,8 +177,8 @@
                 "scenarios/SystemTest-Live-Dependencies-AzureDevOps-SingleProject.json"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/discovery-dependency-ado-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -199,8 +199,8 @@
                 "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/queue-export-ado-workitems-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -222,8 +222,8 @@
                 "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/queue-export-ado-workitems-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -243,8 +243,8 @@
                 "--force-fresh"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/queue-export-ado-workitems-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -267,8 +267,8 @@
                 "Warning"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/queue-export-ado-workitems-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -287,8 +287,8 @@
                 "scenarios/client/queue-export-ado-workitems-single-project.json"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}"
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}"
             },
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
@@ -325,8 +325,8 @@
                 "--force-fresh"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PROJECT": "${env:AZDEVOPS_SYSTEM_TEST_PROJECT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/export-tfs-workitems-single-project"
             },
             "cwd": "${workspaceFolder}",
@@ -346,8 +346,8 @@
                 "--force-fresh"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PAT": "${env:AZDEVOPS_SYSTEM_TEST_PAT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                "SOURCE_PAT": "${env:SOURCE_PAT}", "TARGET_PAT": "${env:TARGET_PAT}",
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/import-ado-workitems-fixture"
             },
             "cwd": "${workspaceFolder}",
@@ -367,8 +367,8 @@
                 "--force-fresh"
             ],
             "env": {
-                "AZDEVOPS_SYSTEM_TEST_ORG": "${env:AZDEVOPS_SYSTEM_TEST_ORG}",
-                "AZDEVOPS_SYSTEM_TEST_PROJECT": "${env:AZDEVOPS_SYSTEM_TEST_PROJECT}",
+                "SOURCE_ORG_URL": "${env:SOURCE_ORG_URL}", "SOURCE_PROJECT": "${env:SOURCE_PROJECT}", "TARGET_ORG_URL": "${env:TARGET_ORG_URL}", "TARGET_PROJECT": "${env:TARGET_PROJECT}",
+                
                 "DEVOPS_MIGRATION_TEST_STORAGE": "storage/import-tfs-workitems-fixture"
             },
             "cwd": "${workspaceFolder}",

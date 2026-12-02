@@ -2,6 +2,7 @@
 // Copyright (c) Naked Agility Limited
 
 using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities;
+using DevOpsMigrationPlatform.CLI.Migration.Tests.TestUtilities.LiveRun;
 using DevOpsMigrationPlatform.Infrastructure.AzureDevOps.Platform.AzureDevOpsAccess;
 using DevOpsMigrationPlatform.Testing.Dsl.SystemTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -26,8 +27,8 @@ public sealed class SystemTestCiExecutionTests
     public async Task CiExecution_ValidSecrets_ConnectivitySucceedsAndOrgUrlPresent()
     {
         // Arrange
-        var org = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG")!;
-        var pat = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT")!;
+        var org = LiveRunEnvironment.SourceOrganisationDefault;
+        var pat = LiveRun.AcquireToken();
 
         using var env = SystemTestEnvironment.WithValidCredentials(org, pat);
         env.FailIfNotConfigured();
@@ -73,8 +74,8 @@ public sealed class SystemTestCiExecutionTests
     public async Task CiExecution_LiveExecution_PatNotInConnectivityOutput()
     {
         // Arrange
-        var org = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_ORG")!;
-        var pat = Environment.GetEnvironmentVariable("AZDEVOPS_SYSTEM_TEST_PAT")!;
+        var org = LiveRunEnvironment.SourceOrganisationDefault;
+        var pat = LiveRun.AcquireToken();
 
         using var env = SystemTestEnvironment.WithValidCredentials(org, pat);
         env.FailIfNotConfigured();
