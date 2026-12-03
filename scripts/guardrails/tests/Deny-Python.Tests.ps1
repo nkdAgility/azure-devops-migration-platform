@@ -36,6 +36,21 @@ Describe 'Deny-Python hook' {
         $msg = "git commit -m @'`nLock out Python: hook`n  Python file and any command running python/py/pip`n'@ -- a.ps1"
         (Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = $msg } }).Code | Should -Be 0
     }
+    It 'allows pinned Spec Kit v1.4.1 through uvx: <cmd>' -ForEach @(
+        @{ cmd = 'uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify init --here --force --integration claude --script ps' },
+        @{ cmd = 'uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify extension add D:\x\common --dev' }
+    ) {
+        (Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = $cmd } }).Code | Should -Be 0
+    }
+    It 'refuses any other uvx use: <cmd>' -ForEach @(
+        @{ cmd = 'uvx ruff check' },
+        @{ cmd = 'uvx --from git+https://github.com/github/spec-kit.git@v1.4.2 specify init --here' },
+        @{ cmd = 'uvx --from git+https://github.com/github/spec-kit.git specify init --here' },
+        @{ cmd = 'uvx --from git+https://github.com/someone/spec-kit.git@v1.4.1 specify init' },
+        @{ cmd = 'uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify init; python x.py' }
+    ) {
+        (Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = $cmd } }).Code | Should -Be 2
+    }
     It 'names the refused tool in its message' {
         (Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = 'pip install x' } }).Text | Should -Match 'runs pip'
     }
