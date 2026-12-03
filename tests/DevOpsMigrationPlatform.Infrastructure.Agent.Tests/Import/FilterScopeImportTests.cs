@@ -15,6 +15,8 @@ using Moq;
 namespace DevOpsMigrationPlatform.Infrastructure.Tests.Import;
 
 [TestClass]
+[TestCategory("CodeTest")]
+[TestCategory("IntegrationTests")]
 public class FilterScopeImportTests
 {
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -138,6 +140,105 @@ public class FilterScopeImportTests
 
         // Assert — work item 1 imported because its LAST revision is Active
         ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_ImportsWorkItem_WhenFilteredFieldWasSetInAnEarlierRevision()
+    {
+        // Arrange — #226: revision 0 sets the area; the last revision is a comment that does not
+        // repeat it. The work item is still in TeamA and must be imported.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AreaPath", FilterOperator.Regex, @"^MyOrg\\TeamA"));
+
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Feature1" } });
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 1, fields: new[] { new WorkItemField { ReferenceName = "System.History", Value = "A comment" } });
+        AddRevisionFolder(ctx, wiId: 2, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\Archived\Bug1" } });
+        AddRevisionFolder(ctx, wiId: 2, revIndex: 1, fields: new[] { new WorkItemField { ReferenceName = "System.History", Value = "A comment" } });
+
+        // Act
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert — 1 imported (its current area is TeamA), 2 still skipped
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 2), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_SkipsWorkItem_WhenALaterRevisionCannotBeRead()
+    {
+        // Arrange — revision 0 puts the item in TeamA, but revision 1 is unreadable, so its current
+        // state is unknown. It must not pass the filter on the earlier, possibly stale, value.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AreaPath", FilterOperator.Regex, @"^MyOrg\\TeamA"));
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Feature1" } });
+        AddUnreadableRevisionFolder(ctx, wiId: 1, revIndex: 1);
+
+        // Act
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_SkipsWorkItem_WhenTheFilteredFieldWasLaterCleared()
+    {
+        // Arrange — assigned (matches), then cleared (explicit null), then an unrelated edit.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AssignedTo", FilterOperator.Regex, "someone"));
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AssignedTo", Value = "someone@example.com" } });
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 1, fields: new[] { new WorkItemField { ReferenceName = "System.AssignedTo", Value = null } });
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 2, fields: new[] { new WorkItemField { ReferenceName = "System.Title", Value = "edited" } });
+
+        // Act
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert — no longer assigned, so not imported
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 1), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportAsync_SkipsOnlyTheWorkItem_WhenARevisionReadFailsWithAnIoError()
+    {
+        // Arrange — item 1's second revision throws an I/O error; item 2 is readable and matches.
+        var ctx = BuildContext();
+        ctx.FilterOptions.Add(new WorkItemFieldFilterOptions("System.AreaPath", FilterOperator.Regex, @"^MyOrg\\TeamA"));
+        AddRevisionFolder(ctx, wiId: 1, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Feature1" } });
+        var ticks = DateTimeOffset.UtcNow.AddMinutes(101).Ticks.ToString("D20");
+        ctx.FolderPaths.Add($"WorkItems/{DateTimeOffset.UtcNow.AddMinutes(101):yyyy-MM-dd}/{ticks}-1-1/");
+        ctx.MockPackage
+            .Setup(p => p.RequestContentAsync(
+                It.Is<PackageContentContext>(c => c.Address != null && c.Address.RelativePath != null && c.Address.RelativePath.Contains($"{ticks}-1-1") && c.Address.RelativePath.EndsWith("revision.json")),
+                It.IsAny<CancellationToken>()))
+            .Throws(new System.IO.IOException("disk read failed"));
+        AddRevisionFolder(ctx, wiId: 2, revIndex: 0, fields: new[] { new WorkItemField { ReferenceName = "System.AreaPath", Value = @"MyOrg\TeamA\Bug2" } });
+
+        // Act — the filter pass must not stop
+        await ctx.BuildOrchestrator().ImportAsync(ctx.Extensions, ResumeMode.Auto, CancellationToken.None);
+
+        // Assert — item 2 still imported
+        ctx.MockTarget.Verify(t => t.ApplyRevisionAsync(It.Is<int>(id => id == 2), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
+    private static void AddUnreadableRevisionFolder(FilterScopeImportContext ctx, int wiId, int revIndex)
+    {
+        var ticks = DateTimeOffset.UtcNow.AddMinutes(wiId * 100 + revIndex).Ticks.ToString("D20");
+        var date = DateTimeOffset.UtcNow.AddMinutes(wiId * 100 + revIndex).ToString("yyyy-MM-dd");
+        ctx.FolderPaths.Add($"WorkItems/{date}/{ticks}-{wiId}-{revIndex}/");
+        ctx.MockPackage
+            .Setup(p => p.RequestContentAsync(
+                It.Is<PackageContentContext>(c => c.Address != null && c.Address.RelativePath != null && c.Address.RelativePath.Contains($"{ticks}-{wiId}-{revIndex}") && c.Address.RelativePath.EndsWith("revision.json")),
+                It.IsAny<CancellationToken>()))
+            .Returns((PackageContentContext _, CancellationToken _) =>
+                ValueTask.FromResult<PackagePayload?>(new PackagePayload(new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("{ not json")))));
     }
 
     [TestCategory("CodeTest")]

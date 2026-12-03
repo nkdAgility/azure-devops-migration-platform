@@ -73,7 +73,9 @@ internal sealed class AzureDevOpsIdentityAdapter : IIdentityAdapter
                     candidates.Add(new IdentityCandidate(
                         Descriptor: identity.Descriptor?.ToString() ?? identity.Id.ToString(),
                         Upn: GetAccountName(identity),
-                        DisplayName: identity.ProviderDisplayName));
+                        // The organisation's display name (custom, else provider) is the one Azure DevOps shows
+                        // and searches; the provider name alone may not be findable (#176 live run).
+                        DisplayName: identity.DisplayName ?? identity.ProviderDisplayName));
                 }
             }
 
