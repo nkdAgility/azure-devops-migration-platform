@@ -53,7 +53,7 @@ When the WorkItems resolution strategy is TargetField or TargetHyperlink, import
 
 - **Why:** reruns into a populated target must find work items already created.
 - **Applies to:** `src/DevOpsMigrationPlatform.Infrastructure.Agent/WorkItems/WorkItemResolution/**`
-- **Checked by:** `test:WorkItemResolutionStrategiesTests.ImportAsync_WritesProvenance_AfterNewWorkItemCreated`
+- **Checked by:** `test:WorkItemResolutionStrategiesTests.ImportAsync_CreatesNewWorkItem_WithProvenanceInTheSameSave`
 - **Source:** ADR-0028
 - **See:** R-AGT-014
 

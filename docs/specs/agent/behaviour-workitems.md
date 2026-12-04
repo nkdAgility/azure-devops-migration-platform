@@ -116,7 +116,7 @@ A disabled comments, attachments or embedded-images switch skips that work and k
 
 With a TargetField or TargetHyperlink strategy, import seeds mappings from the target and skips creating items already there, and every new item gets a provenance marker.
 
-- **Proven by:** `test:WorkItemResolutionStrategiesTests.ImportAsync_CallsSeedAsync_AndSkipsCreation_WhenTargetFieldStrategySeededMapping`, `test:WorkItemResolutionStrategiesTests.ImportAsync_CallsSeedAsync_AndSkipsCreation_WhenTargetHyperlinkStrategySeededMapping`, `test:WorkItemResolutionStrategiesTests.ImportAsync_WritesProvenance_AfterNewWorkItemCreated`
+- **Proven by:** `test:WorkItemResolutionStrategiesTests.ImportAsync_CallsSeedAsync_AndSkipsCreation_WhenTargetFieldStrategySeededMapping`, `test:WorkItemResolutionStrategiesTests.ImportAsync_CallsSeedAsync_AndSkipsCreation_WhenTargetHyperlinkStrategySeededMapping`, `test:WorkItemResolutionStrategiesTests.ImportAsync_CreatesNewWorkItem_WithProvenanceInTheSameSave`
 - **Rules:** R-AGT-033
 
 ### B-AGT-043: An empty ID map is rebuilt from provenance without overwriting
