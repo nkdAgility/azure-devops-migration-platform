@@ -108,7 +108,7 @@ When this skill is active, inspect the target for observability completeness and
 
 Before executing, read the following context files:
 
-- `.agents/30-context/domains/telemetry-model.md` — Three-layer model, metric naming, span inventory
+- `docs/specs/agent/rules-observability.md` — Three-layer model, metric naming, span inventory
 - `src/DevOpsMigrationPlatform.Abstractions/Telemetry/WellKnownMetricNames.cs` — Existing metric names
 - `src/DevOpsMigrationPlatform.Abstractions/Telemetry/WellKnownActivitySourceNames.cs` — Existing ActivitySource names
 - `src/DevOpsMigrationPlatform.Abstractions/Telemetry/WellKnownMeterNames.cs` — Existing meter names

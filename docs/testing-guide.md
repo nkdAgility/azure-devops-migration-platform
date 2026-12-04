@@ -33,7 +33,7 @@ After a spec is approved and before implementation proceeds, the repository expe
 - observability coverage
 - red-team blind spots
 
-The agent-oriented enforcement lives in [test-first-workflow.md](../.agents/20-guardrails/workflow/test-first-workflow.md). Contributors should treat that file as the exact contract and this guide as the human explanation.
+The agent-oriented enforcement lives in the constitution, [R-CON-007](../.specify/memory/constitution.md), and the Definition of Workflow, [workflow.json](../.specify/memory/workflow.json). Contributors should treat those as the exact contract and this guide as the human explanation.
 
 ## Test Hierarchy
 
@@ -81,7 +81,7 @@ If a proposed live test can be rewritten at a lower layer, do that instead. Smok
 
 ### Category tagging is mandatory
 
-Whenever a test file is touched, every `[TestMethod]` and `[TestClass]` in it must carry both the parent family tag and the specific category tag, using only the canonical names above. The enforced gate ("Touch = Tag") is defined in [testing-rules.md](../.agents/20-guardrails/workflow/testing-rules.md).
+Whenever a test file is touched, every `[TestMethod]` and `[TestClass]` in it must carry both the parent family tag and the specific category tag, using only the canonical names above. The enforced gate ("Touch = Tag") is defined in the constitution, [R-CON-008](../.specify/memory/constitution.md).
 
 ## Running Tests
 
@@ -147,7 +147,7 @@ tests/<Project>.Tests/<Area>/<Behaviour>Tests.cs               ← code-first MS
 
 - Tag behavioural tests `[TestCategory("CodeTest")]` + `[TestCategory("DomainTests")]`.
 - Reuse and extend the DSL in `tests/DevOpsMigrationPlatform.Testing.Dsl` rather than building ad-hoc fixtures per test.
-- Reqnroll/Gherkin is retired (migration complete): do not add `.feature` files, `[Binding]` step classes, or Reqnroll packages. See [testing-rules.md](../.agents/20-guardrails/workflow/testing-rules.md).
+- Reqnroll/Gherkin is retired (migration complete): do not add `.feature` files, `[Binding]` step classes, or Reqnroll packages. See [docs/specs/platform/rules-testing.md](specs/platform/rules-testing.md).
 
 ## Simulated System Tests
 
@@ -220,8 +220,8 @@ What every test must prove:
 - [failing-tests-workflow.md](failing-tests-workflow.md) — mandatory procedure when tests fail
 - [live-system-testing-guide.md](live-system-testing-guide.md) — live environment setup and CI patterns
 - [module-development-guide.md](module-development-guide.md) — module test expectations
-- [.agents/20-guardrails/workflow/testing-rules.md](../.agents/20-guardrails/workflow/testing-rules.md) — enforced testing constraints
-- [.agents/20-guardrails/workflow/test-first-workflow.md](../.agents/20-guardrails/workflow/test-first-workflow.md) — exact tests-first workflow contract
+- [docs/specs/platform/rules-testing.md](specs/platform/rules-testing.md) — enforced testing constraints
+- [.specify/memory/workflow.json](../.specify/memory/workflow.json) — exact tests-first workflow contract
 
 ## Lifecycle-enabled connector tests
 

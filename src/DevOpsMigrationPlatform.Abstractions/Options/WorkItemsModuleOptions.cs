@@ -6,7 +6,7 @@ namespace DevOpsMigrationPlatform.Abstractions.Options;
 /// <summary>
 /// Configuration for the WorkItems module.
 /// Bound from <c>MigrationPlatform:Modules:WorkItems</c>.
-/// Anatomy per .agents/10-contracts/specs/module-anatomy-contract.md (ConfigVersion 2.0):
+/// Anatomy per S-AGT-010 (ConfigVersion 2.0):
 /// Selection (what to migrate), Data (what to carry), Processing (how to execute).
 /// </summary>
 #if NET7_0_OR_GREATER

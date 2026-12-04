@@ -67,7 +67,7 @@ public interface IModule : ICapture
     /// <summary>
     /// Platform-owned configuration anatomy metadata for this module:
     /// Selection (what to migrate), Data (what to carry), Processing (how to execute).
-    /// Not user-editable. See .agents/10-contracts/specs/module-anatomy-contract.md
+    /// Not user-editable. See S-AGT-010
     /// and ADR 0028.
     /// </summary>
     IModuleContract Contract { get; }

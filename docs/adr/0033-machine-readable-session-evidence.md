@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — executes Phase 3 of `analysis/agentic-maturity-level4-plan.md`, implemented at the maintainer's instruction (2026-07-13)
+Superseded (2026-12-04): Spec Kit's done checks replace the session-evidence schema and its CI job. The `class-c-approved` label name is kept.
 
 ## Context
 

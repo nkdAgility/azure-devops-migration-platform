@@ -8,10 +8,10 @@ export const meta = {
     { title: 'Vertical Slice',        detail: 'Execute skill: .agents/skills/nkda-archcheck-vertical-slice/SKILL.md' },
     { title: 'Screaming Architecture',detail: 'Execute skill: .agents/skills/nkda-archcheck-screaming-architecture/SKILL.md' },
     { title: 'Architecture Deepening',detail: 'Execute skill: .agents/skills/nkda-archimprove-codebase/SKILL.md' },
-    { title: 'Module Compliance',     detail: 'Compliance: .agents/30-context/domains/module-model.md + module-anatomy-contract.md' },
-    { title: 'Orchestrator Compliance',detail: 'Compliance: .agents/30-context/domains/orchestrator-model.md + orchestrator-contract.md' },
-    { title: 'Extensions Compliance', detail: 'Compliance: .agents/30-context/domains/connector-model.md + capability-seam-contract.md' },
-    { title: 'Tools Compliance',      detail: 'Compliance: .agents/30-context/domains/module-model.md (Tools) + field-transform-contract.md' },
+    { title: 'Module Compliance',     detail: 'Compliance: docs/specs/agent/rules.md + contracts-modules.md' },
+    { title: 'Orchestrator Compliance',detail: 'Compliance: docs/specs/agent/README.md + contracts-modules.md' },
+    { title: 'Extensions Compliance', detail: 'Compliance: docs/specs/connectors/README.md + docs/specs/seams.md' },
+    { title: 'Tools Compliance',      detail: 'Compliance: docs/specs/agent/contracts-modules.md (S-AGT-009, S-AGT-012)' },
     { title: 'Triage',                detail: 'Classify every finding as Class A/B (auto-fix) or Class C (needs operator)' },
     { title: 'Report',                detail: 'Write analysis/archcheck/report.md and analysis/archcheck/triage.json' },
     { title: 'Auto-Fix',              detail: 'Apply Class A/B fixes in batches of 5; each batch is build + unit-test verified (and reverted if red) before the next (execute mode only)' },
@@ -170,8 +170,8 @@ Return a structured result with all findings and per-severity counts.`,
     `Audit every IModule implementation in the codebase for compliance with the documented Module Model.
 
 Read and apply all rules from these authoritative sources — do not rely on prior knowledge:
-  .agents/30-context/domains/module-model.md
-  .agents/10-contracts/specs/module-anatomy-contract.md
+  docs/specs/agent/rules.md
+  docs/specs/agent/contracts-modules.md
 
 Search scope: src/ directory.
 Find all classes implementing IModule. For each, verify compliance with every rule in the above documents.
@@ -189,8 +189,8 @@ Return a structured result with all findings and per-severity counts.`,
     `Audit every I*Orchestrator implementation in the codebase for compliance with the documented Orchestrator Model.
 
 Read and apply all rules from these authoritative sources — do not rely on prior knowledge:
-  .agents/30-context/domains/orchestrator-model.md
-  .agents/10-contracts/specs/orchestrator-contract.md
+  docs/specs/agent/README.md
+  docs/specs/agent/contracts-modules.md
 
 Search scope: src/ directory.
 Find all classes implementing an I*Orchestrator interface. For each, verify compliance with every rule in the above documents.
@@ -208,9 +208,9 @@ Return a structured result with all findings and per-severity counts.`,
     `Audit every IModuleExtension and *Adapter implementation in the codebase for compliance with the documented Extension-Adapter model.
 
 Read and apply all rules from these authoritative sources — do not rely on prior knowledge:
-  .agents/30-context/domains/connector-model.md
-  .agents/30-context/domains/capability-seam-contract.md
-  .agents/10-contracts/specs/module-anatomy-contract.md
+  docs/specs/connectors/README.md
+  docs/specs/seams.md
+  docs/specs/agent/contracts-modules.md
 
 Search scope: src/ directory.
 Find all IModuleExtension implementations and all *Adapter classes. For each, verify compliance with every rule in the above documents.
@@ -228,9 +228,8 @@ Return a structured result with all findings and per-severity counts.`,
     `Audit every *Tool / I*Tool implementation in the codebase for compliance with the documented stateless-tool model.
 
 Read and apply all rules from these authoritative sources — do not rely on prior knowledge:
-  .agents/30-context/domains/module-model.md        (Tools section)
-  .agents/30-context/domains/capability-seam-contract.md
-  .agents/10-contracts/specs/field-transform-contract.md
+  docs/specs/agent/contracts-modules.md        (S-AGT-009 Tools, S-AGT-012 Field transform tool)
+  docs/specs/seams.md
 
 Search scope: src/ directory.
 Find all classes and interfaces matching the Tool naming pattern. For each, verify compliance with every rule in the above documents.
@@ -306,11 +305,9 @@ Return a structured result with all findings and per-severity counts.`,
     `Classify every finding below into three buckets using the governance rules.
 
 Read these authoritative sources before classifying — apply their definitions exactly:
-  .agents/10-contracts/change-classes.yaml
-  .agents/10-contracts/consent-policy.yaml
-  .agents/20-guardrails/core/change-governance.md
-  .agents/10-contracts/specs/package-boundary-contract.md
-  .agents/10-contracts/specs/orchestrator-contract.md
+  .specify/memory/workflow.json
+  docs/specs/package/contracts.md
+  docs/specs/agent/contracts-modules.md
 
 Buckets:
 - autoFixable   — Class A or B per change-classes.yaml. No operator involvement needed.

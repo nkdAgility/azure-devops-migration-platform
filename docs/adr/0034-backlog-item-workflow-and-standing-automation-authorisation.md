@@ -59,4 +59,4 @@ The operator wants to work through the backlog with agents running in parallel g
 ## Related
 
 - [ADR-0031](0031-ci-enforced-governance-gates.md), [ADR-0033](0033-machine-readable-session-evidence.md)
-- `.agents/20-guardrails/workflow/definition-of-done.md` (L1)
+- `.specify/memory/done-checks.json` (L1)

@@ -5,7 +5,7 @@ description: Drafts Backlog Items (work only; never an issue for a question) fro
 
 # Skill: Create Backlog Items
 
-Turn gaps into GitHub issues that follow `.github/ISSUE_TEMPLATE/backlog-item.md`. The workflow rules are in `.agents/20-guardrails/workflow/backlog-item-workflow.md`.
+Turn gaps into GitHub issues that follow `.github/ISSUE_TEMPLATE/backlog-item.md`. The workflow rules are in the Definition of Workflow, `.specify/memory/workflow.json`.
 
 ## Modes
 
@@ -14,7 +14,7 @@ Turn gaps into GitHub issues that follow `.github/ISSUE_TEMPLATE/backlog-item.md
 | **draft** (default) | Gap list, assessment text, or a request | `analysis/backlog/drafts/<slug>.md`, one file per issue, plus `analysis/backlog/drafts/index.json` |
 | **create** | An existing `index.json` that the operator has approved | Issues on GitHub. `index.json` is updated with the issue numbers. |
 
-Creating issues is outward-facing. Run **create** only when the operator has approved the drafts in this session, or when a workflow runs under the standing authorisation in `.agents/10-contracts/consent-policy.yaml`.
+Creating issues is outward-facing. Run **create** only when the operator has approved the drafts in this session, or when a workflow runs under the standing authorisation in `.specify/memory/workflow.json`.
 
 ## Steps
 

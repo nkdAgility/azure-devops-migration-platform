@@ -1,4 +1,4 @@
-<!-- Fields mirror .agents/50-evidence/session-evidence.schema.json (ADR-0033).
+<!-- Fields mirror the Definition of Workflow, .specify/memory/workflow.json (ADR-0033).
      PRs touching src/ or tests/ must include a Logs/atdd-sessions/*.json
      evidence file; this template summarizes it for reviewers. -->
 
@@ -8,7 +8,7 @@
 
 ## Change class
 
-<!-- A | B | C | docs-only — per .agents/10-contracts/change-classes.yaml.
+<!-- A | B | C | docs-only — per .specify/memory/workflow.json.
      Class C: name the ADR and expect the maintainer-applied class-c-approved label. -->
 
 ## Evidence
@@ -29,7 +29,7 @@
 
 ## Completion protocol
 
-<!-- .agents/20-guardrails/workflow/completion-protocol.md §A -->
+<!-- .specify/memory/done-checks.json -->
 
 - [ ] 0. Up to date with main
 - [ ] 1. Builds successfully

@@ -71,6 +71,6 @@ The in-process fallback (`LocalStackHost`) is replaced by `ChildProcessHost`, wh
 ## Related
 
 - [docs/architecture.md](../architecture.md) — component boundaries
-- [.agents/20-guardrails/core/architecture-boundaries.md](../../.agents/20-guardrails/core/architecture-boundaries.md) — enforced rules
-- Driving spec: `specs/021.2-separation-of-concerns/spec.md`
+- [docs/specs/architecture.md](../specs/architecture.md) — enforced rules
+- Driving spec: `docs/specs/architecture.md`
 

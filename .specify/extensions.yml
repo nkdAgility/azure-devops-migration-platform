@@ -1,5 +1,7 @@
 installed:
 - agent-context
+- common
+- engineering-checks
 settings:
   auto_execute_hooks: true
 hooks:
@@ -24,13 +26,6 @@ hooks:
     optional: false
     description: Inspect, validate, and amend the specification to ensure full implementation
       coverage across all three connectors (Simulated, AzureDevOps, TFS)
-    condition: null
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit specification changes?
-    description: Auto-commit after specification
     condition: null
   - extension: agent-context
     command: speckit.agent-context.update
@@ -57,13 +52,6 @@ hooks:
       all five architecture perspectives plus constitution and guardrails before task
       generation begins
     condition: null
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit plan changes?
-    description: Auto-commit after implementation planning
-    condition: null
   - extension: agent-context
     command: speckit.agent-context.update
     enabled: true
@@ -79,16 +67,6 @@ hooks:
     description: Validate and amend tasks.md to ensure every user story phase contains
       explicit O-1, O-2, O-3, and O-4 observability tasks
     condition: null
-  - extension: superb
-    command: speckit.superb.review
-    enabled: true
-    optional: false
-    prompt: Review tasks.md for coverage and TDD-readiness before implementation?
-    description: 'Catches missing or under-specified tasks at planning time. Produces
-      a requirement coverage and TDD-readiness report. Bridge-native logic.
-
-      '
-    condition: null
   - extension: nkda-core-tasks-architecture-compliance
     command: nkda-core-tasks-architecture-compliance
     enabled: true
@@ -96,13 +74,6 @@ hooks:
     description: Design-time compliance review for tasks.md — validates task-level
       implementation coverage against spec.md and plan.md across all five architecture
       perspectives plus constitution and guardrails before implementation begins
-    condition: null
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit task changes?
-    description: Auto-commit after task generation
     condition: null
   after_implement:
   - extension: nkda-refactor
@@ -158,41 +129,6 @@ hooks:
       of Done — build, tests, code quality, connector coverage, documentation, and
       compliance review
     condition: null
-  - extension: superb
-    command: speckit.superb.verify
-    enabled: true
-    optional: false
-    prompt: Execute speckit.superb.verify?
-    description: 'Mandatory completion gate. Bridges an installed superpowers verification-before-completion
-      skill and extends it with spec-kit spec-coverage checks. Prevents false completions.
-
-      '
-    condition: null
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit implementation changes?
-    description: Auto-commit after implementation
-    condition: null
-  before_implement:
-  - extension: superb
-    command: speckit.superb.tdd
-    enabled: true
-    optional: false
-    prompt: Execute speckit.superb.tdd?
-    description: 'Mandatory TDD gate. Bridges an installed superpowers test-driven-development
-      skill into the spec-kit task structure before any code is written.
-
-      '
-    condition: null
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before implementation?
-    description: Auto-commit before implementation
-    condition: null
   before_constitution:
   - extension: git
     command: speckit.git.initialize
@@ -208,92 +144,4 @@ hooks:
     optional: false
     prompt: Execute speckit.git.feature?
     description: Create feature branch before specification
-    condition: null
-  before_clarify:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before clarification?
-    description: Auto-commit before spec clarification
-    condition: null
-  before_plan:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before planning?
-    description: Auto-commit before implementation planning
-    condition: null
-  before_tasks:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before task generation?
-    description: Auto-commit before task generation
-    condition: null
-  before_checklist:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before checklist?
-    description: Auto-commit before checklist generation
-    condition: null
-  before_analyze:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before analysis?
-    description: Auto-commit before analysis
-    condition: null
-  before_taskstoissues:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit outstanding changes before issue sync?
-    description: Auto-commit before tasks-to-issues conversion
-    condition: null
-  after_constitution:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit constitution changes?
-    description: Auto-commit after constitution update
-    condition: null
-  after_clarify:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit clarification changes?
-    description: Auto-commit after spec clarification
-    condition: null
-  after_checklist:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit checklist changes?
-    description: Auto-commit after checklist generation
-    condition: null
-  after_analyze:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit analysis results?
-    description: Auto-commit after analysis
-    condition: null
-  after_taskstoissues:
-  - extension: git
-    command: speckit.git.commit
-    enabled: true
-    optional: true
-    prompt: Commit after syncing issues?
-    description: Auto-commit after tasks-to-issues conversion
     condition: null

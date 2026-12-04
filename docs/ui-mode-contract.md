@@ -523,5 +523,5 @@ Any change to these contracts must update tests that pin the surface.
 - [cli-guide.md](cli-guide.md)
 - [tui-guide.md](tui-guide.md)
 - [adr/0015-mode-driven-cli-and-tui-ui-contract.md](adr/0015-mode-driven-cli-and-tui-ui-contract.md)
-- [../.agents/20-guardrails/domains/cli-tui-rules.md](../.agents/20-guardrails/domains/cli-tui-rules.md)
+- [specs/cli/rules.md](specs/cli/rules.md)
 

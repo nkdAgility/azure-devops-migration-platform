@@ -34,10 +34,9 @@ Test-first workflow is the primary control mechanism for this decision:
 
 ## Enforced By
 
-- `.agents/20-guardrails/core/capability-ethos-rules.md`
-- `.agents/30-context/domains/capability-seam-contract.md`
-- `.agents/20-guardrails/workflow/test-first-workflow.md`
-- `.agents/20-guardrails/workflow/definition-of-done.md`
+- `docs/specs/seams.md`
+- `.specify/memory/constitution.md` (R-CON-006, R-CON-007)
+- `.specify/memory/done-checks.json`
 
 ## Related
 

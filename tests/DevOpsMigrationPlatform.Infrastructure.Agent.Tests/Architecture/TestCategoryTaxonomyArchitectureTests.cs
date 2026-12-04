@@ -12,7 +12,7 @@ namespace DevOpsMigrationPlatform.Infrastructure.Agent.Tests.Architecture;
 
 /// <summary>
 /// Convention tests for the canonical test-category taxonomy
-/// (.agents/20-guardrails/workflow/testing-rules.md, tests/AGENTS.md rule 1):
+/// (R-PLT-009, docs/specs/platform/rules-testing.md):
 /// only the eight canonical [TestCategory] strings are valid, and every
 /// [TestMethod] carries both a parent family tag (CodeTest | SystemTest) and a
 /// specific category tag, at method or class level. The Touch = Tag rule was
@@ -71,7 +71,7 @@ public sealed class TestCategoryTaxonomyArchitectureTests
             "Non-canonical [TestCategory] strings found. Only CodeTest, SystemTest, "
             + "UnitTests, DomainTests, IntegrationTests, SystemTest_Smoke, "
             + "SystemTest_Simulated, SystemTest_Live are valid "
-            + "(.agents/20-guardrails/workflow/testing-rules.md):"
+            + "(R-PLT-009, docs/specs/platform/rules-testing.md):"
             + Environment.NewLine
             + string.Join(Environment.NewLine, violations));
     }
@@ -133,7 +133,7 @@ public sealed class TestCategoryTaxonomyArchitectureTests
             0,
             violations.Count,
             "Test methods without canonical dual [TestCategory] tags (Touch = Tag, "
-            + "tests/AGENTS.md rule 1). Tags may sit on the method or its [TestClass]:"
+            + "R-PLT-009). Tags may sit on the method or its [TestClass]:"
             + Environment.NewLine
             + string.Join(Environment.NewLine, violations));
     }
@@ -203,7 +203,7 @@ public sealed class TestCategoryTaxonomyArchitectureTests
             violations.Count,
             "Test methods with incompatible [TestCategory] tags. Exactly one parent family; "
             + "CodeTest pairs only with UnitTests | DomainTests | IntegrationTests, "
-            + "SystemTest only with SystemTest_* (tests/AGENTS.md rule 1):"
+            + "SystemTest only with SystemTest_* (R-PLT-009):"
             + Environment.NewLine
             + string.Join(Environment.NewLine, violations));
     }

@@ -61,11 +61,11 @@ Provide a coherent Copilot-operable workflow for assessing a subsystem's current
 - Relevant subsystem documentation
 - Existing `.agents/skills/nkd-tdd-assessment/SKILL.md`
 - Repository guardrails, especially:
-  - `.agents/20-guardrails/workflow/testing-rules.md`
-  - `.agents/20-guardrails/core/coding-standards.md`
-  - `.agents/20-guardrails/core/architecture-boundaries.md`
-  - `.agents/20-guardrails/domains/observability-requirements.md`
-  - `.agents/20-guardrails/workflow/definition-of-done.md`
+  - `docs/specs/platform/rules-testing.md`
+  - `docs/specs/platform/rules.md`
+  - `docs/specs/architecture.md`
+  - `docs/specs/agent/rules-observability.md`
+  - `.specify/memory/done-checks.json`
 
 Missing guardrails must be reported as partial-analysis warnings rather than silently ignored.
 

@@ -26,7 +26,7 @@ All agent-originated telemetry flows through **one batched, acknowledged, sequen
 1. `UnifiedWorkerEventWriter` (a `BackgroundService`) is the only agent-to-CP telemetry transport, for both the net10 `JobAgentWorker` and the net481 `TfsJobAgentWorker`.
 2. Every signal — progress (O-2), diagnostics (O-3), metrics snapshots, task lists, heartbeat payloads, and terminal signals — is a `WorkerEvent` with a monotonic per-worker `seq` and a `kind` (`heartbeat | progress | diagnostic | metrics | snapshot | tasks | terminal`).
 3. Events are batched (≤50 events or 500 ms, whichever first) into a `WorkerEventBatch` and POSTed to `POST /workers/{workerId}/events` (`WorkerEventsController`), the sole ingestion endpoint. Terminal events bypass the batch timer and flush immediately.
-4. Delivery is acknowledged (`WorkerEventAck { lastAcceptedSeq }`), never fire-and-forget. Failed batches retry with exponential backoff up to 5 attempts; HTTP 429 is honoured with a 2-second back-off. No silent loss.
+4. Delivery is acknowledged (`WorkerEventAck { lastAcceptedSeq }`), never fire-and-forget. Failed batches retry with exponential backoff up to 5 attempts; HTTP 429 is honoured with a 2-second back-off. A batch that still fails after the last retry is dropped and logged.
 5. The only other agent-originated HTTP calls are lease acquisition (`GET /agents/lease`) and the 15-second heartbeat (`POST /agents/lease/{leaseId}/heartbeat`).
 
 **Control Plane storage:**
@@ -37,7 +37,7 @@ All agent-originated telemetry flows through **one batched, acknowledged, sequen
 
 7. `GET /jobs/{jobId}/stream?from={seq}` (`JobStreamController`) is the unified SSE stream. It multiplexes progress and diagnostics, subscribes before replaying history (no gap races), replays the append-only log from `seq`, emits a heartbeat comment every 15 seconds, and closes with `event: job-ended` or `event: job-failed`.
 8. Clients auto-reconnect with replay from the last observed sequence, so a dropped connection loses nothing.
-9. Task lists and metrics remain polled via `GET /jobs/{id}/bootstrap` and `GET /jobs/{id}/telemetry`.
+9. Task lists and metrics remain polled via `GET /jobs/{id}/bootstrap` and `GET /jobs/{id}/telemetry`. Point reads `GET /jobs/{id}/progress`, `/diagnostics`, `/snapshot` and `/tasks` remain. The `/progress` and `/diagnostics` follow modes remain until they are removed; `/stream` is the one live stream.
 
 **Removal:**
 
@@ -61,9 +61,7 @@ All agent-originated telemetry flows through **one batched, acknowledged, sequen
 
 ## Enforced By
 
-- `.agents/10-contracts/specs/observability-transport-contract.md` — canonical wire schema and semantics
-- `.agents/20-guardrails/domains/observability-requirements.md`
-- `.agents/20-guardrails/domains/control-plane-rules.md`
+S-CP-001, S-CP-002 and R-CON-009 in `docs/specs/`.
 
 ## Related
 

@@ -12,8 +12,8 @@ namespace DevOpsMigrationPlatform.Infrastructure.Agent.Tests.Teams;
 /// board/backlog/identity list operations issue single unpaged SDK calls because the
 /// underlying REST endpoints (api-version 7.1) expose no pagination parameters. The
 /// mandatory-pagination rule is satisfied by documented exemptions — these tests pin
-/// that every exempted call site carries the exemption marker and that the connector
-/// contract documents the exemptions with API evidence.
+/// that every exempted call site carries the exemption marker and that ADR-0024
+/// documents the exemptions with API evidence (R-CNX-004).
 /// </summary>
 [TestClass]
 [TestCategory("CodeTest")]
@@ -37,10 +37,10 @@ public sealed class AdoPaginationExemptionContractTests
     }
 
     [TestMethod]
-    public void ConnectorModelContract_DocumentsPaginationExemptionsWithApiEvidence()
+    public void Adr0024_DocumentsPaginationExemptionsWithApiEvidence()
     {
         var repoRoot = FindRepoRoot();
-        var doc = File.ReadAllText(Path.Combine(repoRoot, ".agents", "30-context", "domains", "connector-model.md"));
+        var doc = File.ReadAllText(Path.Combine(repoRoot, "docs", "adr", "0024-connector-capability-and-team-extension-seam-contracts.md"));
 
         StringAssert.Contains(doc, "Pagination Exemptions");
         StringAssert.Contains(doc, "work/boards/list?view=azure-devops-rest-7.1");

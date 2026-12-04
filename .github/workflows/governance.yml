@@ -46,11 +46,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install validators
-        run: pip install --quiet pyyaml jsonschema
-
-      - name: Validate .agents contract catalogs
-        run: python scripts/guardrails/validate-agent-contracts.py
+      # Every entry in docs/specs/ is well formed, every ID resolves, and every
+      # cited test, type and path exists.
+      - name: Check the product spec
+        shell: pwsh
+        run: ./scripts/guardrails/spec-check.ps1 -Repo (Get-Location).Path
 
       # No shift of the Definition of Workflow may be met by a blank Backlog Item
       # (a check that matches template placeholder text would move unassessed work on).
@@ -108,66 +108,6 @@ jobs:
             }
           }
 
-  session-evidence:
-    name: Session Evidence
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Install validators
-        run: pip install --quiet jsonschema
-
-      - name: Require and validate session evidence
-        shell: bash
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
-
-          code_changes=$(grep -E '^(src|tests)/' <<<"$changed" || true)
-          evidence_changes=$(grep -E '^Logs/atdd-sessions/.*\.json$' <<<"$changed" || true)
-
-          if [[ -n "$evidence_changes" ]]; then
-            echo "Validating evidence files:"
-            echo "$evidence_changes"
-            # shellcheck disable=SC2086
-            python scripts/guardrails/validate-evidence.py $evidence_changes
-          fi
-
-          if [[ -z "$code_changes" ]]; then
-            echo "No src/tests changes; evidence not required."
-            exit 0
-          fi
-
-          if [[ -n "$evidence_changes" ]]; then
-            # Evidence must describe this diff, not an unrelated historical session.
-            printf '%s\n' "$code_changes" > "$RUNNER_TEMP/code-changes.txt"
-            # shellcheck disable=SC2086
-            python scripts/guardrails/validate-evidence.py --covers "$RUNNER_TEMP/code-changes.txt" $evidence_changes
-            exit 0
-          fi
-
-          if [[ ",${PR_LABELS}," == *",evidence-waived,"* ]]; then
-            bash scripts/guardrails/verify-maintainer-label.sh evidence-waived
-            echo "::notice title=Evidence waived::Maintainer applied 'evidence-waived'; session evidence requirement skipped for this PR."
-            exit 0
-          fi
-
-          echo "::error title=Missing session evidence::This PR changes src/ or tests/ but adds no Logs/atdd-sessions/*.json evidence file (ADR-0033, .agents/50-evidence/README.md). Add evidence or have the maintainer apply 'evidence-waived'."
-          exit 1
-
   contract-adr-gate:
     name: Contract Change Requires ADR
     if: github.event_name == 'pull_request'
@@ -193,7 +133,7 @@ jobs:
           set -euo pipefail
           changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
 
-          contract_changes=$(grep -E '^(src/DevOpsMigrationPlatform\.Abstractions[^/]*/|\.agents/10-contracts/)' <<<"$changed" || true)
+          contract_changes=$(grep -E '^(src/DevOpsMigrationPlatform\.Abstractions[^/]*/|docs/specs/seams\.md$|docs/specs/[^/]+/contracts[^/]*\.md$)' <<<"$changed" || true)
           adr_changes=$(grep -E '^docs/adr/' <<<"$changed" || true)
 
           if [[ -z "$contract_changes" ]]; then
@@ -216,5 +156,5 @@ jobs:
             exit 0
           fi
 
-          echo "::error title=Class C tripwire::Contract surfaces changed without an ADR in docs/adr/ and without the maintainer-applied 'class-c-approved' label. Per .agents/10-contracts/consent-policy.yaml a Class C change requires consent plus a synchronized ADR (ADR-0031)."
+          echo "::error title=Class C tripwire::Contract surfaces changed without an ADR in docs/adr/ and without the maintainer-applied 'class-c-approved' label. A contract or seam change needs an ADR in the same change, or the maintainer's label (R-PLT-006)."
           exit 1

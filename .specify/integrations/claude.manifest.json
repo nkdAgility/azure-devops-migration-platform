@@ -1,7 +1,7 @@
 {
   "integration": "claude",
-  "version": "1.1.2",
-  "installed_at": "2026-10-09T11:26:14.026850+00:00",
+  "version": "1.4.1",
+  "installed_at": "2026-12-03T15:20:26.443867+00:00",
   "files": {
     ".agents/skills/speckit-analyze/SKILL.md": "299d136fbc16ff71592dc8e7b765914d55d571b9cd95ddd378593619a9b5fe5d",
     ".agents/skills/speckit-clarify/SKILL.md": "e3c64b86385fd0407d53e1ac5d1969899365a01735578cece311d03f41f1af8a",
@@ -10,8 +10,13 @@
     ".agents/skills/speckit-converge/SKILL.md": "1f7a90a1b03b94d14687d96fd1125e0173bd20a19017e12519017d57f63312c5",
     ".agents/skills/speckit-plan/SKILL.md": "db4fd9659ecd7b42843d56961607e26dc66439fffec92c733027fb016f83e679",
     ".agents/skills/speckit-checklist/SKILL.md": "bd6eaf7623befcad231f8ee8bf6ae3f03bb49ee6264887fbe13c5102ce417aa4",
-    ".agents/skills/speckit-specify/SKILL.md": "d4d93f2444355136e78bb533988aa2dd560dc4b258f4923f67b1a437e7de38f8",
+    ".agents/skills/speckit-specify/SKILL.md": "1294d23fd81081524ca1f7e5bde86fd88dc6f1dd2dee20e03983d041b28e6342",
     ".agents/skills/speckit-tasks/SKILL.md": "78f32c4d6892f19e8249fbc319e0c5cf2e15c2339e3f50baf0cecb0358de695e",
-    ".agents/skills/speckit-taskstoissues/SKILL.md": "341be56e99263d77fdc974489675499576b3cd96ca7ec55cf27fb681c5b0ab9f"
+    ".specify/events.py": "af8e5daa02a87c4d49118ebcf45e76a5a6094e968074ded52aac7c475fa7c3e6",
+    ".claude/settings.json": "04cd62a1448b78c0fe3e3b39f93e35880c65cf9f2210e937befac803b5708eef"
+  },
+  "ownership_modes": {
+    ".specify/events.py": "shared",
+    ".claude/settings.json": "partial"
   }
 }

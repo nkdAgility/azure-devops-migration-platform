@@ -64,4 +64,4 @@ The context type `InventoryContext` is **not** renamed — it describes the data
 - [ADR-0010](0010-plan-driven-dag-execution.md) — plan executor that dispatches capture tasks
 - [docs/module-development-guide.md](../module-development-guide.md) — module contract
 - [docs/architecture.md](../architecture.md) — phase gate rules
-- Driving spec: `specs/032-icapture-interface/spec.md`
+- Driving spec: `docs/specs/agent/contracts-modules.md`

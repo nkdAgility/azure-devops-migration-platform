@@ -47,21 +47,17 @@ Mode detection rules:
 Load and follow these existing repository contracts/guardrails:
 
 1. Entrypoint and reading order:
-   - `/.agents/00-entry/manifest.yaml`
-   - `/.agents/00-entry/task-profiles.yaml`
-   - `/.agents/00-entry/reading-order.md`
+   - `/docs/specs/systems.md`
 2. Contracts:
-   - `/.agents/10-contracts/surface-catalog.yaml`
-   - `/.agents/10-contracts/seam-catalog.yaml`
-   - `/.agents/10-contracts/change-classes.yaml`
-   - `/.agents/10-contracts/consent-policy.yaml`
+   - `/docs/specs/seams.md`
+   - `/.specify/memory/workflow.json`
 3. Guardrails:
-   - all files required by the selected profile(s)
-   - architecture evidence rules in `/.agents/20-guardrails/core/architecture-perspectives-ethos.md`
+   - the rules files of the affected systems under `/docs/specs/`
+   - architecture evidence rules in `/docs/specs/architecture.md`
 4. Workflow rules:
-   - `/.agents/20-guardrails/workflow/test-first-workflow.md`
-   - `/.agents/20-guardrails/workflow/testing-rules.md`
-   - `/.agents/20-guardrails/workflow/definition-of-done.md`
+   - `/.specify/memory/workflow.json`
+   - `/docs/specs/platform/rules-testing.md`
+   - `/.specify/memory/done-checks.json`
 
 ## Phase 1 — Compliance Assessment (No Code Changes)
 

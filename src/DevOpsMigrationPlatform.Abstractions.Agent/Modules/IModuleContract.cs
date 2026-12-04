@@ -7,7 +7,7 @@ namespace DevOpsMigrationPlatform.Abstractions.Agent.Modules;
 
 /// <summary>
 /// A single Selection aspect entry — what this module can bring into scope.
-/// See .agents/10-contracts/specs/module-anatomy-contract.md.
+/// See S-AGT-010.
 /// </summary>
 public interface ISelectionDefinition
 {

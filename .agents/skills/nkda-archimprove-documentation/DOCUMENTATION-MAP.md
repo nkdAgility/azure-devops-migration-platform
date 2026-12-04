@@ -8,8 +8,8 @@ Do not create every file automatically. Create files when there is real content,
 
 Included:
 
-- `.agents/20-guardrails`
-- `.agents/30-context`
+- `docs/specs/**/rules*.md`
+- `docs/specs/**/README.md`
 - `docs`
 
 Excluded unless explicitly requested:

@@ -4,7 +4,7 @@
 
 Accepted
 
-Records the validation lifecycle that is already implemented and documented in [docs/validation.md](../validation.md); this ADR captures the decision and its rationale so the tier split is not re-litigated.
+Partly implemented. Tier 0 runs in the CLI, and Prepare runs the connectivity and permission checks on the agent. The package pre-flight checks of tier 2 and the post-flight `Validate` phase of tier 3 are not built and are backlog items.
 
 ## Context
 
@@ -46,9 +46,8 @@ Validation runs at four fixed points in the lifecycle. Fail-fast is the default 
 
 ## Enforced By
 
-- `.agents/10-contracts/specs/validation-safety-contract.md`
-- `.agents/20-guardrails/domains/migration-rules.md`
-- `.agents/20-guardrails/domains/module-rules.md`
+- `docs/specs/agent/contracts.md`
+- `docs/specs/agent/rules.md`
 
 ## Related
 

@@ -5,14 +5,14 @@ description: Runs the pre-start assessment on one Backlog Item — checks it is 
 
 # Skill: Backlog Item Pre-start Assessment
 
-Apply §2 of `.agents/20-guardrails/workflow/backlog-item-workflow.md` to a single GitHub issue.
+Apply the pre-start step of the Definition of Workflow (`.specify/memory/workflow.json`) to a single GitHub issue.
 
 ## Modes
 
 | Mode | Effect |
 | --- | --- |
 | **assess** (default) | Read-only. Returns a verdict and, when the item is too big, the proposed sub-issue drafts. |
-| **apply** | Carries out the verdict on GitHub: comments, labels, and sub-issues. It never creates an issue for a question. Requires operator approval in this session, or the standing authorisation in `.agents/10-contracts/consent-policy.yaml`. |
+| **apply** | Carries out the verdict on GitHub: comments, labels, and sub-issues. It never creates an issue for a question. Requires operator approval in this session, or the standing authorisation in `.specify/memory/workflow.json`. |
 
 ## Input
 
@@ -67,10 +67,10 @@ Check each of the following and record pass or fail with a reason:
 
 Estimate against the codebase, not against the issue text alone.
 
-- Locate the code surfaces the item would touch. Use `.agents/10-contracts/routing-catalog.yaml` to find the `first_surfaces`.
+- Locate the code surfaces the item would touch. Use `docs/specs/systems.md` to find them.
 - Count the concerns: modules, tools, and cross-cutting areas.
 - Count the acceptance criteria.
-- Decide whether one PR can meet the full DoD, including the live E2E run defined in `.agents/20-guardrails/workflow/live-test-environment.md`.
+- Decide whether one PR can meet the full DoD, including the live E2E run defined in `docs/specs/platform/rules-testing.md`.
 - Decide whether the item can be shipped on its own without leaving anything half-wired.
 - Estimate the effort. It should be no more than about 2 days.
 

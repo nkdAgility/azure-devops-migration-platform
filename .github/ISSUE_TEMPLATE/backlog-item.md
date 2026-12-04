@@ -55,7 +55,7 @@ labels: ["needs-assessment"]
 
 ## Pre-start assessment
 
-<!-- Completed before any work starts. See .agents/20-guardrails/workflow/backlog-item-workflow.md §2. -->
+<!-- Completed before any work starts. See the Definition of Workflow, .specify/memory/workflow.json. -->
 
 **Ready?**
 - [ ] Outcome and acceptance criteria are clear and testable

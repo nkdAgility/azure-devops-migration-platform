@@ -155,3 +155,22 @@ skills) changes only once Martin approves its exact wording.
   when it is architectural, otherwise the notes file. The tag is then removed and the item is
   assessed again." `blocked` stays a hold tag (Martin: "Why would you remove a blocked tag?"); the
   blocked state, its Blocked and Unblocked gates, Decision issues and their template go.
+
+## 2026-12-03
+
+- **Decision:** in the product spec (`docs/specs/`), modules are not a system of their own: their
+  rules go under the agent system. Martin: "module go under agent".
+- **Decision:** Martin took these product choices ("Yes, all four"): lease expiry and reclaim is
+  built (backlog item); azd, Container Apps, KEDA and Key Vault become one "Hosted deployment"
+  backlog item, entitlements left out; a durable job store folds into that item; export writes
+  `manifest.json` (schema version, tool version, created time, modules) and import checks the
+  version.
+
+## 2026-12-04
+
+- **Decision:** Martin accepted four rulings ("accept all four"): the `/progress` and `/diagnostics`
+  follow streams are removed (`/stream` is the one live stream), and the job read seam lists them
+  until then; live-test cleanup deletes work items without purging the recycle bin, until a live
+  run proves the purge works; on TFS, comments are the History entries of each revision, exported
+  as comments; behaviour keyed on the environment name (`IsDevelopment()`) is allowed only in a
+  host's startup code, for local-development conveniences.

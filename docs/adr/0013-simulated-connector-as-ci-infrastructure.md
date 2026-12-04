@@ -56,7 +56,7 @@ A simulated system test that only asserts `Assert.IsNotNull(result)` or `Assert.
 
 ## Related
 
-- [.agents/20-guardrails/domains/connector-rules.md](../../.agents/20-guardrails/domains/connector-rules.md) — connector implementation requirements
+- [docs/specs/connectors/rules.md](../specs/connectors/rules.md) — connector implementation requirements
 - [docs/architecture.md](../architecture.md) — connector model
-- Driving specs: `specs/017-simulated-infrastructure/spec.md`, `specs/021.1-simulated-infrastructure/spec.md`
+- Driving specs: `docs/specs/connectors/README.md`
 

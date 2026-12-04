@@ -4,8 +4,7 @@ The `.agents/` tree, the contract catalogs, and the CI governance gates are
 production assets with a named accountable owner (P0.1 of
 `analysis/agentic-maturity-level4-plan.md`).
 
-Terminology (see `.agents/20-guardrails/core/taxonomy-naming.md`, Governance
-Roles): **operator** is the human using or directing the system — the platform
+Terminology (see `docs/specs/lexicon.md`): **operator** is the human using or directing the system — the platform
 user in `docs/*`, the human driving an agent session in `.agents/*` guardrails.
 **Maintainer** is the accountable repository owner defined here.
 
@@ -16,7 +15,7 @@ user in `docs/*`, the human driving an agent session in `.agents/*` guardrails.
 The maintainer is the only actor who may:
 
 1. Apply the `class-c-approved` label evidencing Class C consent in pull
-   requests (ADR-0031, `.agents/10-contracts/consent-policy.yaml`).
+   requests (ADR-0031, `.specify/memory/workflow.json`).
 2. Approve CODEOWNERS-gated changes to contract surfaces, `docs/adr/`,
    `.agents/`, and `.github/`.
 3. Designate `SystemTest_Smoke` test categories.

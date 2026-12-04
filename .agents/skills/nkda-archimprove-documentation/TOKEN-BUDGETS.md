@@ -43,7 +43,7 @@ When a rule exists only in `agents.md` or `copilot-instructions.md` and is enfor
 
 Both files must always list the same guardrail and context paths. If they diverge, agents in different runtimes operate under different constraints.
 
-## `.agents/20-guardrails`
+## `docs/specs/**/rules*.md`
 
 Target size per file: 300 to 900 words.
 
@@ -66,7 +66,7 @@ A guardrail file should not contain:
 
 Split a guardrail file when it contains rules for multiple independent areas.
 
-## `.agents/30-context`
+## `docs/specs/**/README.md`
 
 Target size per file: 250 to 700 words.
 
@@ -90,7 +90,7 @@ A context file should not contain:
 If an agent context file exceeds the target, reduce it by:
 
 1. moving examples into `/docs`
-2. moving mandatory rules into `.agents/20-guardrails`
+2. moving mandatory rules into `docs/specs/**/rules*.md`
 3. moving decisions into `docs/adr/`
 4. replacing detailed content with links
 
@@ -126,8 +126,8 @@ Duplication is acceptable only when the purpose differs.
 Allowed purposeful overlap:
 
 - `/docs` explains a topic in detail.
-- `.agents/30-context` summarises the topic for agents.
-- `.agents/20-guardrails` defines mandatory constraints for that topic.
+- `docs/specs/**/README.md` summarises the topic for agents.
+- `docs/specs/**/rules*.md` defines mandatory constraints for that topic.
 
 Disallowed duplication:
 

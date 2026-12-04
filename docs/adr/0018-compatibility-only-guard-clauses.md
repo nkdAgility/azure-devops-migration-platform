@@ -44,9 +44,9 @@ These are tracked as backlog items (inventory every block; implement or record a
 
 ## Enforced By
 
-- `.agents/20-guardrails/core/architecture-boundaries.md` (rule 29)
-- `.agents/20-guardrails/core/coding-standards.md`
-- `.agents/20-guardrails/domains/module-rules.md`
+- `.specify/memory/constitution.md` (R-CON-010)
+- `docs/specs/platform/rules.md`
+- `docs/specs/agent/rules.md`
 - `docs/module-development-guide.md`
 
 ## Related

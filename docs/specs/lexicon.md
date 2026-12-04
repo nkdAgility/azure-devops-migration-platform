@@ -1,0 +1,113 @@
+---
+kind: lexicon
+system: all
+prefix: ALL
+---
+
+# Lexicon
+
+- **Accessor:** a read-only view of the current ambient context.
+  - **In code:** `ICurrentAgentJobContextAccessor`
+- **Adapter:** a connector-specific implementation of external-system mechanics and normalisation.
+- **Agent:** the runtime host that leases jobs and runs their phases.
+  - **In code:** `MigrationAgent`, `TfsMigrationAgent`
+- **Analyser:** a component that reads package data and writes analysis artefacts.
+  - **In code:** `IAnalyser`
+- **Artefact:** a file or binary stored in the package.
+- **Builder:** assembles a composite result from several inputs in stages.
+  - **In code:** `IJobExecutionPlanBuilder`
+- **Capability:** a named concern delivered through one canonical seam.
+- **Client:** a typed caller of a remote surface that owns outbound transport.
+- **Connector:** the adapter set for one external system: Simulated, AzureDevOpsServices or TeamFoundationServer.
+- **Connector capability:** an optional feature a connector declares it supports, checked before an adapter call is made.
+  - **In code:** `ConnectorCapability`, `IConnectorCapabilityProvider`
+- **Contract:** a public `I*` abstraction that defines a behaviour shape.
+- **Control Plane:** the service that admits, stores, leases and reports jobs and never executes them.
+- **Cursor:** the saved position of one action and module: last processed folder and stage.
+  - **Not:** checkpoint file, bookmark.
+  - **In code:** `CursorEntry`, `CursorStage`
+- **Customer data:** data that identifies a customer's content, such as field values, project names or display names; it never leaves the package or the diagnostics stream.
+  - **In code:** `DataClassification.Customer`
+- **Dependencies:** analyses cross-project and cross-organisation work item links.
+- **Derived data:** aggregates computed from customer data, such as counts and durations.
+  - **In code:** `DataClassification.Derived`
+- **Export:** reads the source system and writes the package.
+- **Extension:** an optional handler for a domain object with its own identity, attached to a module.
+  - **In code:** `IModuleExtension`
+- **Factory:** constructs a configured instance of another role in one step.
+- **Follow:** the CLI option that keeps the command attached to a submitted job's live stream until it ends.
+  - **In code:** `QueueCommandSettings.Follow`
+- **Heartbeat:** the agent's periodic lease call; the control plane records it.
+- **Import:** reads the package and writes the target system.
+- **Inventory:** counts work items and revisions per project without writing migration data.
+- **Job:** a unit of work submitted to the control plane, identified by its kind and carrying its configuration payload.
+  - **Not:** MigrationJob, DiscoveryJob.
+  - **In code:** `Job`, `Job.Kind`, `Job.ConfigPayload`
+- **Job kind:** the value that selects which phase or phases a job runs.
+  - **In code:** `JobKind`
+- **Job metrics:** the counters the control plane holds per job from worker events, read by the CLI and TUI.
+  - **In code:** `JobMetrics`, `JobMetricsStore`
+- **Job Task:** one planned module and phase step within a job.
+- **Lease:** an agent's claim on a job, held until the job reaches a terminal event.
+- **Lifecycle:** the owner of state transitions: initialisation, seeding, rebuild and checkpoint progression.
+- **Live run:** a system test run against real Azure DevOps or TFS organisations, tagged `SystemTest_Live`.
+- **Maintainer:** the accountable human for the repository, named in `.github/CODEOWNERS`.
+- **Migrate:** the job kind that runs export then import in sequence.
+  - **Not:** direct migration.
+- **Migration Agent / TFS Migration Agent:** the two agent hosts: the net10 Migration Agent runs the Azure DevOps Services and Simulated connectors, and the net481, Windows-only TFS Migration Agent (the TFS agent) runs TFS Object Model work as a separate process.
+  - **In code:** `MigrationAgent`, `TfsMigrationAgent`
+  - **Not:** TFS Export Agent, TFS exporter subprocess, Job Engine.
+- **Module:** the thin phase entry point for one data type.
+  - **In code:** `IModule`
+- **Module-owned suffix:** the relative path beneath a module root that a caller supplies.
+  - **In code:** `IPackageContentAddress.RelativePath`
+- **Operator:** the human running migrations, or the human directing an agent session; never an agent or repository text.
+- **Orchestrator:** the coordinator that owns order, stage boundaries and phase flow.
+- **Package:** the filesystem folder that export writes and import reads; the source of truth.
+  - **Not:** artefact store, archive, bundle.
+  - **In code:** `IPackageAccess`, `.migration/`
+- **Package root:** the configured `Package.WorkingDirectory`; project content sits under `<org>/<project>/`, where the org folder is the last segment of the source URL.
+  - **In code:** `ActivePackageState`
+- **Phase:** one step of a migration run, selected by the job kind: Inventory, Dependencies, Prepare, Export or Import.
+  - **In code:** `JobKind`, `Job.Kind`
+- **Prepare:** runs connectivity and permission checks against source and target before import.
+- **Processor:** the executor of an ordered unit of work, such as one revision.
+- **Provider:** supplies values, flags or capabilities on demand without owning workflow.
+  - **In code:** `IConnectorCapabilityProvider`
+- **Query window:** a bounded slice of a work item query that keeps each result set under the WIQL result limit.
+  - **In code:** `IWorkItemQueryWindowStrategy`
+- **Registry:** an in-memory keyed lookup of types or identifiers.
+- **Resolver:** the owner of a decision and its selected outcome.
+- **Run audit folder:** `.migration/runs/<runId>/`, holding copies and logs for one run; never resume state.
+  - **In code:** `PackageMetaContext.RelatedToRun`
+- **Scope:** one of package (root `.migration/`), org, project or run, the four places state lives.
+  - **In code:** `PackageMetaContext.Organisation`, `PackageMetaContext.Project`
+- **Seam:** the one runtime point where a capability is consumed.
+- **Service:** an impure unit that performs package or target I/O for one concern under an orchestrator.
+- **Simulated connector:** the in-process connector that generates deterministic source data and records target writes without external calls; used for CI.
+  - **In code:** `SimulatedIdentityAdapter`, `SimulatedBoardAdapter`
+- **Sink:** the receiving end of an event or telemetry flow; it returns nothing.
+  - **In code:** `IWorkerEventSink`
+- **Source:** the read-side connector seam that streams data from a source system.
+  - **In code:** `IWorkItemRevisionSource`
+- **Source system:** the system migrated from.
+- **Standalone mode:** the deployment mode in which the CLI starts the control plane and an agent on one machine.
+  - **In code:** `LocalStackHost`
+- **Store:** a durable, keyed persistence surface inside the package boundary.
+- **Strategy:** a pluggable behaviour variant behind a shared contract.
+- **System data:** platform-generated values with no customer content, safe for telemetry.
+  - **In code:** `DataClassification.System`
+- **Target system:** the system migrated to.
+- **Task plan:** the ordered, dependency-linked set of job tasks an agent builds for a job and pushes to the control plane.
+  - **In code:** `IJobExecutionPlanBuilder`, `JobTask`
+- **Telemetry channel:** the worker-event channel that carries agent progress, diagnostics and metrics to the control plane.
+  - **Not:** per-signal endpoints, three-channel model.
+- **Test family / test category:** the two tags every test carries: the family (`CodeTest` or `SystemTest`) and one category that sets its suite and time budget.
+- **Token reference:** a `$ENV:NAME` value in configuration that names the environment variable holding a credential; only the agent resolves it.
+  - **In code:** `EndpointAuthenticationOptions.ResolvedAccessToken`
+- **Tool:** a pure, stateless engine for one concern, with no package or target I/O of its own.
+  - **Not:** a type that performs I/O (that is a Service).
+- **Validator:** evaluates rules and reports findings without changing the subject.
+- **Worker:** the dispatcher inside an agent that runs a job's modules and orchestrators.
+- **Worker event:** one sequenced telemetry record an agent posts to `POST /workers/{workerId}/events`.
+  - **In code:** `WorkerEvent`, `WorkerEventBatch`

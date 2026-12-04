@@ -12,7 +12,7 @@ export const meta = {
 
 // args: { mode: 'report' | 'apply', issues?: number[], maxDepth?: number }
 // report — read-only; proposes verdicts and slices.
-// apply  — acts on GitHub under the standing authorisation in .agents/10-contracts/consent-policy.yaml.
+// apply  — acts on GitHub under the standing authorisation in .specify/memory/workflow.json.
 const opts     = (args && typeof args === 'object') ? args : { mode: typeof args === 'string' ? args : 'report' }
 const mode     = (opts.mode ?? 'report').toLowerCase() === 'apply' ? 'apply' : 'report'
 const maxDepth = opts.maxDepth ?? 3
@@ -58,7 +58,7 @@ const prestartPrompt = (n, m) => `Read and execute the skill exactly as document
 Issue: #${n}
 Mode: ${m}
 ${m === 'apply'
-  ? 'Apply mode. Before ANY GitHub mutation, verify the standing authorisation is in effect: `git show origin/main:.agents/10-contracts/consent-policy.yaml` must contain standing_authorisations.backlog-automation. If it does not (for example, still on an unmerged branch), make NO changes and return applied=false with reason "standing authorisation not in effect on main; needs operator approval". When it is in effect: create sub-issues with gh issue create --parent, keep the parent open labelled broken-down, and return createdIssues with the numbers of every slice you created. Never create an issue for a question.'
+  ? 'Apply mode. Before ANY GitHub mutation, verify the standing authorisation is in effect: `git show origin/main:.specify/memory/workflow.json` must contain standing_authorisations.backlog-automation. If it does not (for example, still on an unmerged branch), make NO changes and return applied=false with reason "standing authorisation not in effect on main; needs operator approval". When it is in effect: create sub-issues with gh issue create --parent, keep the parent open labelled broken-down, and return createdIssues with the numbers of every slice you created. Never create an issue for a question.'
   : 'Assess mode: read-only. Do NOT modify GitHub.'}
 Return the skill's output schema.`
 
