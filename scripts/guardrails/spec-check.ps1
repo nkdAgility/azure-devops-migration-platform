@@ -15,6 +15,7 @@ $allRepoFiles = Get-ChildItem (Join-Path $Repo 'src'),(Join-Path $Repo 'tests') 
   % { [IO.Path]::GetRelativePath($Repo, $_.FullName) -replace '\\','/' }
 $allRepoDirs = Get-ChildItem (Join-Path $Repo 'src'),(Join-Path $Repo 'tests') -Recurse -Directory | ? { $_.FullName -notmatch '\\(bin|obj)\\' } |
   % { ([IO.Path]::GetRelativePath($Repo, $_.FullName) -replace '\\','/') + '/' }
+$allRepoDirs = @('src/', 'tests/') + @($allRepoDirs)
 
 # Pass 1: headings, front matter, limits
 $headings = @{}     # id -> list of file

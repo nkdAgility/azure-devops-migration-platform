@@ -14,9 +14,9 @@ It is a repository-local orchestration wrapper and is intentionally strict:
 
 ## Mandatory Sequence
 
-1. Run repository orchestrator preflight (hard fail on any issue):
+1. Run the product spec check (hard fail on any issue):
    ```powershell
-   pwsh ./scripts/guardrails/validate-orchestrator.ps1
+   pwsh ./scripts/guardrails/spec-check.ps1
    ```
 
 2. Resolve the active feature context:

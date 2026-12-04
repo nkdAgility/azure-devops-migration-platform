@@ -74,3 +74,14 @@ Job state changes go through `IJobStore`, and lease records through `ILeaseJobRe
 - **Checked by:** review
 - **Source:** ADR-0018
 - **See:** R-ALL-007, R-ALL-008
+
+### R-CP-008: A job that spans agents runs as dependent sub-jobs
+
+A migration whose source and target connectors need different agents is queued as one parent job with dependent Export, Prepare and Import child jobs; the control plane holds each child until the job it depends on completes, and fails it if that job fails.
+
+- **Why:** no single agent can run both connectors, and the package is the hand-off between them.
+- **Applies to:** system:control-plane, system:cli
+- **Checked by:** review
+- **Source:** ADR-0035
+- **See:** R-CON-001, R-CON-005
+- **Forbidden:** one job carrying both connectors when they need different agents.
