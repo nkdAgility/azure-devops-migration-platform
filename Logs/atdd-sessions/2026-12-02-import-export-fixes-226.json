@@ -1,0 +1,67 @@
+{
+  "session_id": "2026-12-02-import-export-fixes-226",
+  "started_at": "2026-11-18T17:30:00Z",
+  "completed_at": "2026-12-02T19:17:03Z",
+  "requirement": "Bug #226 and related defects found by live runs: import filter scope used only the last revision delta; REST export wrote culture-specific dates and SDK type names for identities; CLI revisions-written count was always 0; identity adapter returned an unsearchable display name; comment export got a credential-less source endpoint. Cleared REST fields are exported as explicit clears so filters and targets do not keep stale values.",
+  "change_class": "B",
+  "activity": "agent",
+  "files_changed": [
+    "Logs/atdd-sessions/2026-12-02-import-export-fixes-226.json",
+    "src/DevOpsMigrationPlatform.Infrastructure.Agent/Context/JobExecutionPlanBuilder.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.Agent/WorkItems/WorkItemResolution/WorkItemsOrchestrator.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps/Identity/AzureDevOpsIdentityAdapter.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps/WorkItems/Revisions/AzureDevOpsWorkItemRevisionProcessor.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps/WorkItems/Revisions/AzureDevOpsWorkItemRevisionSource.cs",
+    "src/DevOpsMigrationPlatform.Infrastructure/Telemetry/SnapshotMetricExporter.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.Agent.Tests/Identity/AzureDevOpsIdentityAdapterSystemTests.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.Agent.Tests/Import/FilterScopeImportTests.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.Agent.Tests/Telemetry/SnapshotMetricExporterTests.cs",
+    "tests/DevOpsMigrationPlatform.Infrastructure.AzureDevOps.Tests/WorkItems/AzureDevOpsRevisionValueFormatTests.cs"
+  ],
+  "suites": [
+    {
+      "suite": "UnitTests",
+      "run": true,
+      "passed": 1241,
+      "failed": 0
+    },
+    {
+      "suite": "DomainTests",
+      "run": true,
+      "passed": 44,
+      "failed": 0
+    },
+    {
+      "suite": "IntegrationTests",
+      "run": true,
+      "passed": 678,
+      "failed": 0
+    },
+    {
+      "suite": "SystemTest_Simulated",
+      "run": true,
+      "passed": 49,
+      "failed": 0
+    },
+    {
+      "suite": "SystemTest_Live",
+      "run": true,
+      "passed": 2,
+      "failed": 0,
+      "not_run_reason": "Identity adapter live tests run here against nkdagility-adomt-target. The import/export fixes were proven live on branch agent/176-per-run-live-projects-2ce250: REST -> REST run 142-m-mh-202611181835-liverun-migr (3/3 items imported after the filter, date and identity fixes) and export with comments run 176-m-mh-202612021730; the remaining live suite runs in CI."
+    },
+    {
+      "suite": "SystemTest_Smoke",
+      "run": false,
+      "not_run_reason": "CI critical-path subset of suites already run locally; runs in CI on the PR."
+    }
+  ],
+  "assumptions": [],
+  "deviations": [],
+  "risks": [
+    "The live REST -> REST proof for these fixes ran on the per-run harness branch, not on this branch, which has no harness."
+  ],
+  "docs_updated": [],
+  "outcome": "SUCCESS",
+  "commit": null
+}

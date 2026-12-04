@@ -71,6 +71,8 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
     private readonly IPlatformMetrics? _metrics;
     private readonly IOptions<WorkItemsModuleOptions> _options;
     private readonly ISourceEndpointInfo _sourceEndpointInfo;
+    private readonly IEmbeddedImageDownloader? _embeddedImageDownloader;
+    private readonly ILoggerFactory? _loggerFactory;
 
     // Import deps (absorbed from WorkItemsImportRuntime)
     private readonly IWorkItemTargetFactory _importTargetFactory;
@@ -111,9 +113,13 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
         IOptions<NodesModuleOptions>? nodesModuleOptions = null,
         IInventoryOrchestrator? inventoryOrchestrator = null,
         IRepoDiscoveryService? repoDiscoveryService = null,
-        IProjectInventoryWriter? projectInventory = null)
+        IProjectInventoryWriter? projectInventory = null,
+        IEmbeddedImageDownloader? embeddedImageDownloader = null,
+        ILoggerFactory? loggerFactory = null)
     {
         _projectInventory = projectInventory ?? new Infrastructure.Agent.Discovery.ProjectInventoryFileStore();
+        _embeddedImageDownloader = embeddedImageDownloader;
+        _loggerFactory = loggerFactory;
         _sourceFactory = sourceFactory ?? throw new ArgumentNullException(nameof(sourceFactory));
         _attachmentBinarySource = attachmentBinarySource;
         _fetchService = fetchService;
@@ -331,7 +337,6 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
         var orgSlug = _sourceEndpointInfo.OrganisationSlug;
         var project = _sourceEndpointInfo.Project;
 
-#if !NET481
         var ext = WorkItemsModuleExtensions.FromOptions(_options.Value);
 
         using (_logger.BeginDataScope(DataClassification.Customer))
@@ -348,57 +353,62 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
 
         var allFilters = ext.IncludeFilters.Concat(ext.ExcludeFilters).ToList();
 
-        if (allFilters.Count > 0 && _fetchService == null)
-            _logger.LogWarning("[WorkItems] IncludeFilters/ExcludeFilters are configured but no IWorkItemFetchService is registered — filters will be ignored and all work items will be exported. Register a connector-specific IWorkItemFetchService to enable filtered export.");
-#else
-        _logger.LogInformation("[WorkItems] Exporting from {OrgUrl}/{Project} (attachments=true, comments=false)", orgUrl, project);
-        var wiqlQuery = (string?)null;
-        var discoveryService481 = _discoveryService;
-        var allFilters = new List<WorkItemFieldFilterOptions>();
-#endif
+        var customQuery = !string.Equals(ext.Query, WorkItemsModuleExtensions.DefaultWiqlQuery, StringComparison.OrdinalIgnoreCase);
+        if ((allFilters.Count > 0 || customQuery) && _fetchService == null)
+            _logger.LogWarning("[WorkItems] A selection query or filters are configured but no IWorkItemFetchService is registered — they will be ignored and all work items will be exported. Register a connector-specific IWorkItemFetchService to enable selected export.");
 
+        // The source applies the selection query as it streams (PR #222 review).
         var source = await _sourceFactory
-            .CreateAsync(ct)
+            .CreateAsync(customQuery ? ext.Query : null, ct)
             .ConfigureAwait(false);
 
-#if !NET481
         if (_referencedPathTracker is null)
             _logger.LogWarning("[WorkItems] IReferencedPathLifecycle is not available — referenced path tracking will be skipped.");
 
         if (_referencedPathTracker is not null)
             await _referencedPathTracker.InitializeAsync(context.Package, orgSlug, project, ct).ConfigureAwait(false);
-#endif
 
         var checkpointingService = _checkpointingFactory.Create(context.Package);
 
-#if !NET481
         // Attachment binary download is always-on inline behaviour; pass _attachmentBinarySource directly.
         // Only CommentsWorkItemExtension remains as an extension-based facet.
         var exportExtensions = new List<IModuleExtension>
         {
             _commentsExtension
         };
-        var sourceEndpoint = context.Organisations.Count > 0 ? context.Organisations[0].Endpoint : null;
-#endif
+        // The job's own source endpoint, with its credentials. The Organisations list is for Inventory
+        // and Dependencies configs; for Source/Target jobs it is empty or carries no credentials, so
+        // comments were never exported (#176 live run).
+        var jobSourceEndpoint = _sourceEndpointInfo.ToOrganisationEndpoint();
+        MigrationEndpointOptions? sourceEndpoint = jobSourceEndpoint is not null
+            ? new DevOpsMigrationPlatform.Infrastructure.Agent.Context.JobExecutionPlanBuilder.ConfigOrganisationEndpointOptions(jobSourceEndpoint)
+            : context.Organisations.Count > 0 ? context.Organisations[0].Endpoint : null;
 
+        // Embedded images (#169, #154): capture source-hosted images into the package when the
+        // connector provides a downloader and the config enables them.
+        var imageExport = _embeddedImageDownloader != null && _options.Value.Data.EmbeddedImages.Enabled
+            ? new Infrastructure.Agent.Export.EmbeddedImageExportService(
+                _embeddedImageDownloader,
+                context.Package,
+                _sourceEndpointInfo,
+                _loggerFactory?.CreateLogger<Infrastructure.Agent.Export.EmbeddedImageExportService>()
+                    ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Agent.Export.EmbeddedImageExportService>.Instance)
+            : null;
         var orchestrator = _exportOrchestratorFactory.Create(
             context.Package,
             orgSlug,
             project,
             checkpointingService,
-#if !NET481
             _attachmentBinarySource,
-#else
-            _attachmentBinarySource,
-#endif
             context.ProgressSink,
-            fetchService: allFilters.Count > 0 ? _fetchService : null,
+            // Always forwarded: the export orchestrator runs its selection pass for filters or a
+            // configured query (#171), and skips it otherwise.
+            fetchService: _fetchService,
             filterOptions: allFilters.Count > 0 ? allFilters : null,
             metrics: _metrics,
             jobId: job.JobId,
             logger: _logger,
             taskId: context.TaskId,
-#if !NET481
             wiqlQuery: ext.Query,
             discoveryService: _discoveryService,
             exportProgressStoreFactory: _exportProgressStoreFactory,
@@ -406,12 +416,8 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
             referencedPathTracker: _referencedPathTracker,
             exportExtensions: exportExtensions,
             endpoint: sourceEndpoint
-#else
-            wiqlQuery: wiqlQuery,
-            discoveryService: discoveryService481,
-            exportProgressStoreFactory: _exportProgressStoreFactory,
-            packageUri: null
-#endif
+            , embeddedImageExport: imageExport
+            , sourceOrganisationEndpoint: _sourceEndpointInfo.ToOrganisationEndpoint()
             );
 
         await orchestrator.ExportAsync(source, ct).ConfigureAwait(false);
@@ -739,19 +745,23 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
                     {
                         if (lastImportedWorkItemId != 0 && _metrics != null)
                         {
-                            _metrics.RecordWorkItemCompleted(importTags);
                             _metrics.RecordWorkItemDuration(workItemStopwatch.Elapsed.TotalMilliseconds, importTags);
                             _metrics.RecordRevisionCount(revisionsForCurrentWorkItem, importTags);
                             _metrics.DecrementInFlight(importTags);
                         }
                         workItemActivity?.Dispose();
 
-                        _metrics?.RecordWorkItemAttempted(importTags);
+                        // Revisions of different work items interleave in date order, so a work
+                        // item is attempted and completed once, at its first revision (#171).
+                        if (revIdx == 0)
+                        {
+                            _metrics?.RecordWorkItemAttempted(importTags);
+                            workItemsProcessed++;
+                        }
                         _metrics?.IncrementInFlight(importTags);
                         workItemStopwatch.Restart();
                         revisionsForCurrentWorkItem = 1;
                         lastImportedWorkItemId = wiId;
-                        workItemsProcessed++;
 
                         workItemActivity = s_activitySource.StartActivity("workitem.import", ActivityKind.Internal);
                         workItemActivity?.SetTag("job.id", scope.JobId ?? "not-set");
@@ -772,6 +782,8 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
                         .ConfigureAwait(false);
 
                     await scope.IdMapStore.UpdateLastRevisionIndexAsync(wiId, revIdx, ct).ConfigureAwait(false);
+                    if (revIdx == 0)
+                        _metrics?.RecordWorkItemCompleted(importTags);
                 }
                 else
                 {
@@ -805,7 +817,6 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
 
         if (lastImportedWorkItemId != 0 && _metrics != null)
         {
-            _metrics.RecordWorkItemCompleted(importTags);
             _metrics.RecordWorkItemDuration(workItemStopwatch.Elapsed.TotalMilliseconds, importTags);
             _metrics.RecordRevisionCount(revisionsForCurrentWorkItem, importTags);
         }
@@ -821,9 +832,19 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
     // Import: filtering
     // -------------------------------------------------------------------------
 
+    /// <summary>
+    /// Works out which work items pass the filter scopes, using each work item's current value of every
+    /// filtered field. A revision holds only the fields it changed, so each filter's result is carried
+    /// forward across the work item's revisions in order (#226). Only one pass/fail flag per filter is kept
+    /// per work item, never the field values. A work item with a revision that cannot be read is
+    /// excluded: its current state is unknown.
+    /// </summary>
     private async Task<HashSet<int>> BuildFilteredWorkItemIdSetAsync(WorkItemRevisionJobScope scope, CancellationToken ct)
     {
-        var lastRevisionFolderByWorkItem = new Dictionary<int, string>();
+        var filterOptions = scope.FilterOptions!;
+        var filterResults = new Dictionary<int, bool[]>();
+        var unreadable = new HashSet<int>();
+
         await foreach (var folderPath in EnumerateRevisionFoldersAsync(scope, ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
@@ -833,57 +854,56 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
                 continue;
 
             ParseRevisionFolder(folderName, out var workItemId, out _);
-            if (workItemId <= 0)
+            if (workItemId <= 0 || unreadable.Contains(workItemId))
                 continue;
 
-            lastRevisionFolderByWorkItem[workItemId] = folderPath;
+            if (!filterResults.TryGetValue(workItemId, out var results))
+            {
+                results = new bool[filterOptions.Count];
+                for (var i = 0; i < filterOptions.Count; i++)
+                    results[i] = PassesFilter(workItemId, filterOptions[i], hasValue: false, value: null);
+                filterResults[workItemId] = results;
+            }
+
+            var revision = await ReadRevisionAsync(scope, folderPath, ct).ConfigureAwait(false);
+            if (revision is null)
+            {
+                unreadable.Add(workItemId);
+                filterResults.Remove(workItemId);
+                _logger.LogWarning("[WorkItems] Work item {WorkItemId} has a revision that cannot be read; it is excluded from the import filter scope.", workItemId);
+                continue;
+            }
+
+            foreach (var field in revision.Fields)
+            {
+                for (var i = 0; i < filterOptions.Count; i++)
+                {
+                    if (string.Equals(filterOptions[i].FieldName, field.ReferenceName, StringComparison.OrdinalIgnoreCase))
+                        results[i] = PassesFilter(workItemId, filterOptions[i], hasValue: true, value: field.Value);
+                }
+            }
         }
 
         var includedIds = new HashSet<int>();
-        foreach (var entry in lastRevisionFolderByWorkItem)
+        foreach (var entry in filterResults)
         {
-            ct.ThrowIfCancellationRequested();
-            var workItemId = entry.Key;
-            var folderPath = entry.Value;
-            if (await RevisionFolderPassesFilterAsync(scope, workItemId, folderPath, scope.FilterOptions!, ct).ConfigureAwait(false))
-                includedIds.Add(workItemId);
+            if (Array.TrueForAll(entry.Value, passed => passed))
+                includedIds.Add(entry.Key);
         }
 
         return includedIds;
     }
 
-    private async Task<bool> RevisionFolderPassesFilterAsync(
-        WorkItemRevisionJobScope scope,
-        int workItemId,
-        string folderPath,
-        IReadOnlyList<WorkItemFieldFilterOptions> filterOptions,
-        CancellationToken ct)
+    // One filter against one field's current value (or its absence), using the shared evaluator.
+    private bool PassesFilter(int workItemId, WorkItemFieldFilterOptions filter, bool hasValue, object? value)
     {
-        var json = await ReadPackageTextAsync(scope, CombineFolderFile(folderPath, "revision.json"), ct).ConfigureAwait(false);
-        if (json is null)
-            return false;
-
-        WorkItemRevision? revision = null;
-        try
-        {
-            revision = JsonSerializer.Deserialize<WorkItemRevision>(json, s_jsonOptions);
-        }
-        catch
-        {
-            return false;
-        }
-
-        if (revision is null)
-            return false;
-
-        var fields = revision.Fields.ToDictionary(
-            f => f.ReferenceName,
-            f => (object?)f.Value);
-        var fetchedItem = new FetchedWorkItem(workItemId, fields);
+        var fields = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        if (hasValue)
+            fields[filter.FieldName] = value;
 
         try
         {
-            return WorkItemFieldFilterEvaluator.PassesFilters(fetchedItem, filterOptions);
+            return WorkItemFieldFilterEvaluator.PassesFilters(new FetchedWorkItem(workItemId, fields), new[] { filter });
         }
         catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
         {
@@ -891,6 +911,33 @@ public sealed class WorkItemsOrchestrator : IWorkItemsOrchestrator
                 "[WorkItems] Regex filter timeout evaluating work item {WorkItemId} — treating as non-match.",
                 workItemId);
             return false;
+        }
+    }
+
+    // Null when the revision cannot be read or parsed, so the caller excludes just that work item.
+    private async Task<WorkItemRevision?> ReadRevisionAsync(WorkItemRevisionJobScope scope, string folderPath, CancellationToken ct)
+    {
+        string? json;
+        try
+        {
+            json = await ReadPackageTextAsync(scope, CombineFolderFile(folderPath, "revision.json"), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "[WorkItems] Could not read revision {Folder}.", folderPath);
+            return null;
+        }
+
+        if (json is null)
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<WorkItemRevision>(json, s_jsonOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
