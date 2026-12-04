@@ -233,7 +233,7 @@ In this configuration, discovery runs only against `org1/MyProject`. Any cross-o
 ### Module configuration anatomy
 
 Since ConfigVersion `2.0`, every module's options use exactly three top-level aspects
-(see `.agents/10-contracts/specs/module-anatomy-contract.md` and ADR 0028):
+(see `docs/specs/agent/contracts-modules.md` and ADR 0028):
 
 - **`Selection`** — *what to migrate*: in-scope entity selection (e.g. the WorkItems WIQL query and filters, the Teams scope/filter).
 - **`Data`** — *what to carry*: canonical package payload kinds for selected entities (e.g. Revisions, Comments, TeamIterations). Required payloads (work item Links and Attachments) are intrinsic core behaviour and are not configurable.
@@ -769,7 +769,7 @@ The pipeline layer references OTel SDK types (`BaseExporter<Metric>`, `PeriodicE
 5. If the metric should appear in `MetricSnapshot`, add a property and update `SnapshotMetricExporter`.
 6. Add a unit test to the corresponding `*MetricsTests` class.
 
-See `.agents/30-context/domains/telemetry-model.md` for the full guide including code examples and placement rules.
+See `docs/specs/agent/rules-observability.md` for the telemetry rules and [telemetry-development-guide.md](telemetry-development-guide.md) for code examples.
 
 ### Data Classification
 

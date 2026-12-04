@@ -1,73 +1,35 @@
-# agents.md
+# Azure DevOps Migration Platform
 
-# Azure DevOps Migration Platform - Agent Entry Point
+Moves Azure DevOps and TFS data through a versioned package on disk:
+**Source → Package → Target**, in the phases Inventory, Dependencies, Export, Prepare and Import.
 
-## Mission
+## The constitution
 
-Build a deterministic, resumable, versioned migration package platform:
+These ten rules hold for every change. The full text is in `.specify/memory/constitution.md`.
 
-**Source -> Files -> Target**
+1. R-CON-001: Source and target meet only through the package.
+2. R-CON-002: Only migration agents write the package.
+3. R-CON-003: The control plane coordinates and never executes.
+4. R-CON-004: Unbounded data is streamed.
+5. R-CON-005: Every step resumes from package state.
+6. R-CON-006: One canonical seam per concern.
+7. R-CON-007: Behaviour changes start from a failing test.
+8. R-CON-008: Every test carries its family and category tags.
+9. R-CON-009: Agent telemetry uses the unified worker-event channel.
+10. R-CON-010: Every connector implements every capability.
 
-Pipeline:
-**Inventory -> Export -> Prepare -> Import -> Validate**
+## Before you change anything
 
-The filesystem package is the source of truth.
+1. Find the system each file belongs to in `docs/specs/systems.md`.
+2. Read that system's `docs/specs/<system>/rules.md` and `contracts.md`, and the root
+   `docs/specs/rules.md`. Terms are in `docs/specs/lexicon.md`.
+3. Keep to every rule and seam guarantee in scope. Where a change needs one to change, stop and ask
+   Martin; a seam change also needs an ADR in `docs/adr/`.
+4. In your completion report, list the rule and seam IDs in scope and say how each was kept.
 
----
+## How work runs
 
-## The Constitution — ⛔ BLOCKING, always in force
-
-These invariants apply to every change, in every runtime, even if you read
-nothing else. Violating one makes the work unacceptable.
-
-1. **Source → Files → Target.** Source and target systems never communicate directly. Export writes the package; import reads it. (ADR-0001/0002)
-2. **Only agents write the package.** CLI, TUI, Control Plane, and hosts are read-only toward the package. (ADR-0005)
-3. **The Control Plane coordinates; it never executes migration logic** and never caches package data. (ADR-0004)
-4. **Stream, never materialize.** Unbounded datasets are processed one item at a time; loading all revisions into memory or global in-memory sorting is forbidden.
-5. **Everything resumes.** Progress is cursor-based; re-running any step is safe and skips completed work. (ADR-0003/0010)
-6. **One canonical seam per concern.** No parallel runtime entry points; concern engines live once behind the seam; adapters/extensions are thin policy. (ADR-0017)
-7. **Failing test first.** RED → GREEN → REFACTOR for every behaviour change; completion claims require fresh full-suite evidence in the response.
-8. **Touch = Tag.** Every touched test file carries canonical dual `[TestCategory]` tags. Behavioural tests are code-first MSTest on the internal DSL; Reqnroll/Gherkin is retired and must not be reintroduced.
-9. **All agent telemetry flows through the unified worker-event channel** (`POST /workers/{workerId}/events`); deleted per-signal endpoints must not reappear. (ADR-0020)
-10. **Three connectors, fully implemented.** Simulated, AzureDevOpsServices, and TeamFoundationServer — no stubs or placeholders; net481 features are implemented, never guarded away. (ADR-0013/0018)
-11. **Never run `git commit` or `git push`** unless the operator explicitly asks.
-12. **When unsure, stop and ask.** No matching route, conflicting rules, or a Class C change without consent means stop — do not improvise.
-
-Directory-local `AGENTS.md` files inside `src/` and `tests/` add the blocking
-rules for that folder. They are authoritative for code in their subtree.
-
----
-
-## Routing Is Contract-Driven
-
-Do not route by intuition.
-
-1. Load `.agents/00-entry/manifest.yaml`.
-2. Load `.agents/10-contracts/routing-catalog.yaml`.
-3. Classify the task by activity trigger.
-4. Inspect matched `first_surfaces` before any cross-domain search.
-5. If no activity matches, stop and ask the operator.
-
-Route-first is fail-closed and enforced by:
-- `.agents/00-entry/reading-order.md`
-- `.agents/00-entry/task-profiles.yaml`
-- `.agents/20-guardrails/core/change-governance.md`
-
----
-
-## Contract and Guardrail Authority
-
-- `/.agents/10-contracts/*` defines canonical contracts and routing.
-- `/.agents/20-guardrails/*` enforces behavior.
-- `/docs/*` explains architectural intent.
-
-If anything conflicts, guardrails win. The Constitution above is a summary of
-the highest-severity guardrails, not a replacement for them.
-
----
-
-<!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at `specs/039-team-board-settings/plan.md`.
-<!-- SPECKIT END -->
+- Work follows the Definition of Workflow in `.specify/memory/workflow.json`; the done checks are
+  in `.specify/memory/done-checks.json`.
+- Never run `git commit` or `git push` unless Martin asks.
+- When unsure, stop and ask Martin. Do not improvise.

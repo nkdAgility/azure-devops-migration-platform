@@ -16,8 +16,8 @@ In this workflow, ATDD is the intent-capture layer and TDD is the design and imp
 
 2. **Assemble session context** by loading:
    - The project context: [.github/copilot-instructions.md](../../../.github/copilot-instructions.md)
-   - The architectural guardrails: [agents/architecture-boundaries.md](../../../.agents/20-guardrails/core/architecture-boundaries.md)
-   - The tests-first workflow: [agents/test-first-workflow.md](../../../.agents/20-guardrails/workflow/test-first-workflow.md)
+   - The architectural guardrails: [docs/specs/architecture.md](../../../docs/specs/architecture.md)
+   - The tests-first workflow: [.specify/memory/workflow.json](../../../.specify/memory/workflow.json)
    - Relevant existing feature files in [features/](../../../features/) for ATDD intent naming reference.
 
 3. **Generate a session ID** in the format `<feature-slug>-<scenario-slug>-<YYYYMMDD-HHmmss>`.

@@ -1,7 +1,7 @@
 # Work Item Iteration Pattern
 
 > This guide describes the canonical implementation pattern for work item processing.
-> Enforcement for divergence and rejection conditions lives in `.agents/20-guardrails/core/architecture-boundaries.md` and `.agents/20-guardrails/domains/workitems-rules.md`.
+> Enforcement for divergence and rejection conditions lives in `docs/specs/architecture.md` and `docs/specs/agent/rules-workitems.md`.
 
 ## Reuse Principle
 
@@ -23,7 +23,7 @@ If an existing pattern does not fit your use case:
 3. Ensure the new abstraction is used by at least two independent modules (no single-use abstractions).
 4. Get explicit approval from the architecture team before implementing.
 
-Guardrail-level rejection conditions are defined in [.agents/20-guardrails/core/architecture-boundaries.md](../.agents/20-guardrails/core/architecture-boundaries.md), [.agents/20-guardrails/domains/workitems-rules.md](../.agents/20-guardrails/domains/workitems-rules.md), and [agents.md](../.agents/agents.md).
+Rule-level rejection conditions are defined in [docs/specs/architecture.md](specs/architecture.md), [docs/specs/agent/rules-workitems.md](specs/agent/rules-workitems.md), and [agents.md](../.agents/agents.md).
 
 ---
 
@@ -561,6 +561,6 @@ Non-resume callers retain the existing traversal behavior.
 - `DevOpsMigrationPlatform.Infrastructure.Modules.WorkItemsModule` — the module that uses the orchestrator
 - `DevOpsMigrationPlatform.Abstractions.Services.IWorkItemRevisionSource` — the source interface
 - [docs/module-development-guide.md](module-development-guide.md) — module architecture and module contract
-- [.agents/30-context/domains/workitems-format-summary.md](../.agents/30-context/domains/workitems-format-summary.md) — on-disk format specification
-- [.agents/30-context/domains/import-streaming.md](../.agents/30-context/domains/import-streaming.md) — import streaming semantics (future)
+- [docs/specs/package/contracts.md](specs/package/contracts.md) — on-disk format specification
+- [docs/specs/agent/README.md](specs/agent/README.md) — import streaming semantics (future)
 

@@ -1,6 +1,6 @@
 # Governance-critical paths require maintainer review (ADR-0031).
 # The maintainer is defined in .agents/OWNERS; role terminology in
-# .agents/20-guardrails/core/taxonomy-naming.md (Governance Roles).
+# docs/specs/lexicon.md (Maintainer).
 
 # Public contract surfaces — Class B/C territory (change-classes.yaml)
 /src/DevOpsMigrationPlatform.Abstractions/ @MrHinsh

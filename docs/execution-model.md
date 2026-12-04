@@ -3,7 +3,7 @@
 **Audience:** Contributors.
 **Purpose:** Authoritative reference for the Module-down execution hierarchy — Module → Orchestrator → Extension → Adapter → Tool — including layer ownership, seams, naming conventions, and a worked example.
 
-For the Job/Task layer above this, see [`.agents/30-context/domains/job-lifecycle.md`](../.agents/30-context/domains/job-lifecycle.md) and [`.agents/10-contracts/specs/task-execution-contract.md`](../.agents/10-contracts/specs/task-execution-contract.md). The compressed agent-facing summary of this model lives in [`.agents/30-context/architecture/execution-model.md`](../.agents/30-context/architecture/execution-model.md).
+For the Job/Task layer above this, see [`docs/specs/control-plane/behaviour.md`](specs/control-plane/behaviour.md) and [`docs/specs/agent/contracts.md`](specs/agent/contracts.md). The agent-facing summary of this model lives in [`docs/specs/agent/architecture.md`](specs/agent/architecture.md).
 
 ---
 
@@ -358,9 +358,8 @@ Extensions own O-1 through O-4 for their capability. Orchestrators own O-1 throu
 
 - [`module-development-guide.md`](module-development-guide.md) — full implementation guide
 - [`architecture.md`](architecture.md) — whole-platform architecture
-- [`.agents/10-contracts/specs/execution-contract.md`](../.agents/10-contracts/specs/execution-contract.md) — canonical interface surface and rules
-- [`.agents/10-contracts/specs/package-boundary-contract.md`](../.agents/10-contracts/specs/package-boundary-contract.md)
-- [`.agents/10-contracts/specs/package-persistence-contract.md`](../.agents/10-contracts/specs/package-persistence-contract.md)
-- [`.agents/10-contracts/specs/field-transform-contract.md`](../.agents/10-contracts/specs/field-transform-contract.md)
-- [`.agents/20-guardrails/core/architecture-boundaries.md`](../.agents/20-guardrails/core/architecture-boundaries.md)
-- [`.agents/20-guardrails/core/capability-ethos-rules.md`](../.agents/20-guardrails/core/capability-ethos-rules.md)
+- [`docs/specs/agent/contracts.md`](specs/agent/contracts.md) — canonical interface surface and rules
+- [`docs/specs/package/contracts.md`](specs/package/contracts.md) — package boundary and persistence
+- [`docs/specs/agent/contracts-modules.md`](specs/agent/contracts-modules.md) — field transforms
+- [`docs/specs/architecture.md`](specs/architecture.md)
+- [`docs/specs/seams.md`](specs/seams.md)

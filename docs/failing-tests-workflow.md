@@ -4,7 +4,7 @@
 **Purpose:** The mandatory step-by-step procedure for diagnosing and fixing failing tests, with evidence rules, the verification ledger, and diagnostic locations.
 
 The enforceable completion gate for this procedure lives in
-[`.agents/20-guardrails/workflow/failing-tests-workflow.md`](../.agents/20-guardrails/workflow/failing-tests-workflow.md).
+the done checks, [`.specify/memory/done-checks.json`](../.specify/memory/done-checks.json).
 Violating that gate blocks completion; this document explains how to satisfy it.
 
 ---
@@ -544,5 +544,5 @@ Any use of `Assert.Inconclusive` that does not meet all three conditions is a de
 
 - [`testing-guide.md`](testing-guide.md) — testing model and conventions
 - [`live-system-testing-guide.md`](live-system-testing-guide.md) — live test environment setup
-- [`.agents/20-guardrails/workflow/failing-tests-workflow.md`](../.agents/20-guardrails/workflow/failing-tests-workflow.md) — the enforced completion gate
-- [`.agents/20-guardrails/workflow/definition-of-done.md`](../.agents/20-guardrails/workflow/definition-of-done.md) — full completion criteria
+- [`.specify/memory/done-checks.json`](../.specify/memory/done-checks.json) — the enforced completion gate and full completion criteria
+- [`.specify/memory/workflow.json`](../.specify/memory/workflow.json) — the Definition of Workflow

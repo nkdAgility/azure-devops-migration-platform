@@ -1,0 +1,127 @@
+# The only way a pull request is marked ready (the guard refuses `gh pr ready` everywhere else).
+# It checks, in this order, and marks the PR ready only if all pass:
+#   1. the working tree is clean (nothing uncommitted or untracked);
+#   2. the branch has a remote branch and matches it (nothing unpushed, nothing to pull);
+#   3. the shared copies under .specify/extensions/ match their source (nkda-speckit's extensions/);
+#   4. done-checks.ps1 passes.
+# The source is NKDA_SPECKIT_SOURCE, or `sharedSource` in .specify/memory/workflow.json, relative to the
+# repo's main checkout. In the source repo itself there are no copies to compare.
+param([int]$Number)
+$ErrorActionPreference = 'Stop'
+$fail = [Collections.Generic.List[string]]::new()
+
+$dirty = @(git status --porcelain -uall)
+if ($LASTEXITCODE -ne 0) { Write-Error 'git status failed; the working tree is not known.'; exit 1 }
+# The item's own local working copies are never committed, so they are not uncommitted work: the run state under
+# .specify/items/, and, where the item's documents are kept as issue artifacts, the item's folder. Only untracked
+# files there are left out; a tracked change in them still counts.
+$local = @('.specify/items/')
+try {
+    Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
+    if ((Get-ItemDocsMode '.') -eq 'artifacts' -and (Test-Path .specify/items/current.json)) {
+        $cid = (Get-Content .specify/items/current.json -Raw | ConvertFrom-Json).number
+        $folder = Get-ItemFolder '.' $cid
+        if ($folder) { $local += ([IO.Path]::GetRelativePath((Get-Location).Path, (Resolve-Path $folder).Path).Replace('\', '/').TrimEnd('/') + '/') }
+    }
+} catch { }
+# In "artifacts" mode no item folder is ever committed (a tracked one fails below), so every untracked specs/<n>-<name>/
+# is a working copy: a worker on a parent holds its children's folders too, not only the one current.json names.
+$artifacts = try { (Get-ItemDocsMode '.') -eq 'artifacts' } catch { $false }
+$dirty = @($dirty | Where-Object { $p = $_.Substring(3).Trim('"'); -not ($_.StartsWith('?? ') -and (($local | Where-Object { $p.StartsWith($_) }) -or ($artifacts -and $p -match '^specs/\d+-[^/]+/'))) })
+if ($dirty) { $fail.Add("the working tree has uncommitted changes: $(($dirty | ForEach-Object { $_.Substring(3) }) -join ', ')") }
+
+git fetch -q 2>$null
+if ($LASTEXITCODE -ne 0) { Write-Error 'git fetch failed: the remote branch cannot be checked, so the PR is not marked ready.'; exit 1 }
+# This checkout's pull request: the one open from the item's topic branch (topic/<item folder>, as open-pr.ps1 pushes
+# it), else the one for the branch's upstream. Its head branch is what the checkout must match, whatever the upstream says.
+$pr = $null
+if (Test-Path .specify/items/current.json) {
+    Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
+    $cid = (Get-Content .specify/items/current.json -Raw | ConvertFrom-Json).number
+    $topic = Get-TopicBranch '.' $cid
+    $pr = gh pr view $topic --json number,headRefName,body 2>$null | ConvertFrom-Json
+}
+if (-not $pr) { $pr = gh pr view --json number,headRefName,body 2>$null | ConvertFrom-Json }
+# The pull request names its item, so the board links them: a hand-edited description that lost the line is not ready.
+if ($pr -and $cid -and "$($pr.body)" -notmatch "(?i)\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)\s+#$cid\b") { $fail.Add("PR #$($pr.number) does not name its item #$cid in its description (Closes #$cid for a Bug, else Refs #$cid): put the line back") }
+$up = if ($pr) { "origin/$($pr.headRefName)" } else { git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null }
+$remote = if ($up) { git rev-parse --verify -q "$up" 2>$null } else { $null }
+if (-not $remote) { $fail.Add("the branch has no remote branch$(if ($up) { " ($up)" }): push it first") }
+else {
+    $head = git rev-parse HEAD
+    if ($head -ne $remote) {
+        $ahead = git rev-list --count "$up..HEAD"; $behind = git rev-list --count "HEAD..$up"
+        $fail.Add("the branch does not match $up ($ahead unpushed, $behind not pulled)")
+    }
+}
+
+$isSource = Test-Path 'extensions/engineering-checks/extension.yml'
+if (-not $isSource) {
+    $src = $env:NKDA_SPECKIT_SOURCE
+    if (-not $src -and (Test-Path .specify/memory/workflow.json)) {
+        $c = Get-Content .specify/memory/workflow.json -Raw | ConvertFrom-Json
+        if ($c.PSObject.Properties['sharedSource'] -and $c.sharedSource) {
+            $main = Split-Path (Resolve-Path (git rev-parse --git-common-dir)).Path -Parent
+            $src = if ([IO.Path]::IsPathRooted($c.sharedSource)) { $c.sharedSource } else { Join-Path $main $c.sharedSource }
+        }
+    }
+    if (-not $src -or -not (Test-Path (Join-Path $src 'extensions'))) { $fail.Add('the shared copies cannot be checked: set NKDA_SPECKIT_SOURCE or sharedSource in .specify/memory/workflow.json') }
+    else {
+        Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
+        # Checked against the nkda-speckit commit the repo last synced (sharedCommit), not the live checkout, so work
+        # in progress in nkda-speckit never blocks an item. With no sharedCommit, the live checkout is used.
+        $sc = ''
+        if (Test-Path .specify/memory/workflow.json) { $wc = Get-Content .specify/memory/workflow.json -Raw | ConvertFrom-Json; if ($wc.PSObject.Properties['sharedCommit']) { $sc = "$($wc.sharedCommit)" } }
+        try { foreach ($d in (Get-SharedDriftAt $src (Get-Location).Path $sc)) { $fail.Add("shared file differs from its source$(if ($sc) { " at $($sc.Substring(0, 7))" }): $d (run nkda-speckit's scripts/sync-to-repo.ps1)") } }
+        catch { $fail.Add("the shared copies cannot be checked: $($_.Exception.Message)") }
+    }
+}
+
+# Specs are not kept (Martin): once the outcome checks have passed, the item's folder, specs/<issue>-<name>/, is
+# reconciled into the docs and deleted in this pull request, before it is marked ready.
+if (Test-Path .specify/items/current.json) {
+    $curId = (Get-Content .specify/items/current.json -Raw | ConvertFrom-Json).number
+    Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
+    if ((Get-ItemDocsMode '.') -eq 'artifacts') {
+        # The item's documents are artifacts on its issue: the folder is a local copy that is never in git, and the
+        # issue must hold every file of it as it is now.
+        $tracked = @(git ls-files -- "specs/$curId-*" 2>$null)
+        if ($tracked) { $fail.Add("the item's folder is tracked on this branch ($($tracked -join ', ')); in this repo it is kept as artifacts on #$curId. Remove it from git (git rm --cached) in this pull request") }
+        try { Publish-ItemDocs '.' $curId | Out-Null; $drift = @(Get-ItemDocsDrift '.' $curId); if ($drift) { $fail.Add("#$curId's artifacts do not match the working copy: $($drift -join ', ')") } }
+        catch { $fail.Add("#$curId's artifacts could not be checked: $_") }
+    } else {
+        $left = Get-ChildItem specs -Directory -Filter "$curId-*" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($left) { $fail.Add("specs/$($left.Name)/ is still here: reconcile what was decided and built into the docs, then delete the folder in this pull request") }
+    }
+}
+# No temporary Spec Kit or workflow file reaches main: a bug or idea assessment, a review file, or an older item record.
+$temp = @(git ls-files -- .specify/bugs .specify/assessments .specify/reviews .specify/wkr 2>$null)
+if ($temp) { $fail.Add("temporary workflow files are tracked on this branch: $($temp -join ', '). Fold what matters into the item's record or the docs, then remove them (git rm) in this pull request") }
+
+# Ready means Output Done: the item is in In review, or its move there passes (real-system checks included).
+if (-not $fail.Count -and (Test-Path .specify/items/current.json) -and -not (Test-Path 'extensions/engineering-checks/extension.yml')) {
+    $rid = (Get-Content .specify/items/current.json -Raw | ConvertFrom-Json).number
+    # An item already in In review or past it (Validating, Delivering) has met that gate: only an earlier one is checked.
+    $past = try {
+        $rcfg = Get-WorkflowConfig -Root '.'; $ritem = & (Get-BoardAdapter $rcfg '.').GetItem "$rid"; $rorder = Get-ItemOrder $rcfg $ritem
+        # A state the item's route skips (a Bug in Validating) is placed by the full order.
+        if ((Get-StateIndex $rorder $ritem.state) -lt 0) { $rorder = @($rcfg.order) }
+        $ri = Get-StateIndex $rorder 'In review'; $ri -ge 0 -and (Get-StateIndex $rorder $ritem.state) -ge $ri
+    } catch { $false }
+    if (-not $past) { $chk = pwsh -NoProfile -File (Join-Path $PSScriptRoot 'move-state.ps1') -Id $rid -To 'In review' -Reason 'pr-ready check' -WhatIf
+    if ($LASTEXITCODE -ne 0) { $fail.Add("#$rid does not meet the policies for In review yet: $(($chk | Select-Object -Skip 1) -join ' ')") } }
+}
+if (-not $fail.Count) {
+    $done =@('.specify/extensions/engineering-checks/scripts/done-checks.ps1', 'extensions/engineering-checks/scripts/done-checks.ps1') | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $done) { $fail.Add('done-checks.ps1 was not found') }
+    else { pwsh -NoProfile -File $done; if ($LASTEXITCODE -ne 0) { $fail.Add('done-checks.ps1 failed') } }
+}
+
+if ($fail.Count) { $fail | ForEach-Object { Write-Error "not ready: $_" -ErrorAction Continue }; exit 1 }
+# Only this branch's own PR is marked ready: the checks above were run on this branch.
+$mine = $pr
+if (-not $mine) { Write-Error 'this branch has no open pull request.'; exit 1 }
+if ($Number -and $Number -ne $mine.number) { Write-Error "PR #$Number is not this branch's pull request (#$($mine.number)); only the branch that passed the checks can be marked ready."; exit 1 }
+gh pr ready $mine.number
+if ($LASTEXITCODE -ne 0) { exit 1 }
+exit 0

@@ -2,8 +2,8 @@
 
 This package contains a documentation architecture skill for reviewing and restructuring:
 
-- `.agents/20-guardrails`
-- `.agents/30-context`
+- `docs/specs/**/rules*.md`
+- `docs/specs/**/README.md`
 - `docs`
 
 The skill is designed to deepen and broaden human documentation while controlling the token surface for agent-facing files.
@@ -28,7 +28,7 @@ Use this skill when you want an agent to:
 - propose restructuring opportunities
 - split operator, advanced operator, contributor, context, guardrail, and ADR content
 - reduce duplication and drift
-- keep `.agents/30-context` concise
-- keep `.agents/20-guardrails` enforceable
+- keep `docs/specs/**/README.md` concise
+- keep `docs/specs/**/rules*.md` enforceable
 - deepen `/docs` for humans
 

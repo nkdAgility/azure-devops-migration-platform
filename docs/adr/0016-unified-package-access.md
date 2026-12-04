@@ -35,6 +35,11 @@ The package boundary uses these implemented contract names:
 - `PackageContentKind`
 - `PackageMetaKind`
 - `PackageLogStream`
+- `RelativePathAddress`
+- `PackageIndexContext`
+- `PackageMetaResult`
+
+Beyond content, metadata and logs, the boundary offers ordered enumeration (`EnumerateAllAsync`), package, org and project index files (`RequestIndexAsync`, `PersistIndexAsync`), the native database (`OpenNativeDatabaseAsync`), the package lock (`AcquireLockAsync`) and metadata reset (`ResetMetaAsync`). Any further verb needs an ADR.
 
 The boundary owns:
 
@@ -45,7 +50,7 @@ The boundary owns:
 
 The underlying stores remain persistence primitives beneath that boundary. They are not the primary runtime caller API.
 
-The boundary does not include delete. Cleanup, force-fresh removal, and other maintenance behavior remain dedicated lower-level concerns rather than broadening the routine runtime package contract.
+The boundary removes nothing but metadata: `ResetMetaAsync` is its only removal verb (ADR-0025). Content delete is not on the boundary.
 
 ## Alternatives Considered
 
@@ -83,4 +88,4 @@ The boundary does not include delete. Cleanup, force-fresh removal, and other ma
 - [0008-configuration-travels-in-package.md](0008-configuration-travels-in-package.md)
 - [../package-boundary-reference.md](../package-boundary-reference.md)
 - [../package-format-reference.md](../package-format-reference.md)
-- [../../.agents/30-context/domains/package-manager.md](../../.agents/30-context/domains/package-manager.md)
+- [../specs/package/README.md](../specs/package/README.md)

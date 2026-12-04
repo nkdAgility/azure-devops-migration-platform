@@ -11,9 +11,9 @@ export const meta = {
   ],
 }
 
-// Rules: .agents/20-guardrails/workflow/backlog-item-workflow.md (one task = one PR = one worktree, pre-start),
-//        completion-protocol.md (steps 0–6, report, auto-merge rule), backlog-item-dod.md (L3),
-//        live-test-environment.md (Entra token as PAT, run ids, isolation), .agents/10-contracts/consent-policy.yaml.
+// Rules: the Definition of Workflow, .specify/memory/workflow.json (one task = one PR = one worktree, pre-start,
+//        completion steps, auto-merge rule, standing authorisations), .specify/memory/done-checks.json (done checks),
+//        docs/specs/platform/rules-testing.md (live environment: Entra token as PAT, run ids, isolation).
 const opts = (args && typeof args === 'object') ? args : {}
 if (!opts.runId || typeof opts.runId !== 'string')
   throw new Error('args.runId is required: a value unique to this invocation (e.g. "20261015T1530"). It names live-test resources, so it must never be reused.')
@@ -48,7 +48,7 @@ const DELIVER_SCHEMA = {
     confidence: { type: 'number' },
     weakestEvidence: { type: 'string' },
     notDone:    { type: 'array', items: { type: 'string' } },
-    decisionsRaised: { type: 'array', items: { type: 'number' } },
+    questionsForMartin: { type: 'array', items: { type: 'string' } },
     cleanup:    { type: 'string' },
     summary:    { type: 'string' },
   },
@@ -68,7 +68,7 @@ const VERIFY_SCHEMA = {
   required: ['prNumber', 'agreesWithReport', 'discrepancies', 'unmetCriteria', 'verifiedConfidence', 'reason'],
 }
 
-const ELIGIBILITY = `An item is eligible only if ALL hold: the issue is OPEN; it has labels backlog-item and ready; it has none of blocked, broken-down, in-progress; and every "Depends on" issue is closed as completed AND its delivering PR is merged into main (check mergedAt and baseRefName=main, not just the issue state).`
+const ELIGIBILITY = `An item is eligible only if ALL hold: the issue is OPEN; its Issue Type is Product Backlog Item or Bug and it has the label ready; it has none of blocked, broken-down, in-progress; and every "Depends on" issue is closed as completed AND its delivering PR is merged into main (check mergedAt and baseRefName=main, not just the issue state).`
 
 // ── Select ────────────────────────────────────────────────────────────────
 phase('Select')
@@ -77,10 +77,10 @@ const selected = await agent(
 
 ${Array.isArray(opts.issues) && opts.issues.length
   ? `Candidates: exactly these issues: ${opts.issues.map(n => '#' + n).join(', ')}. Load each with gh issue view <n> --json number,title,state,labels,body — explicitly listed issues must still pass every eligibility rule (closed issues are NOT eligible, even if still labelled ready).`
-  : 'Candidates: every open issue labelled ready and backlog-item: gh api --paginate "repos/{owner}/{repo}/issues?state=open&labels=ready,backlog-item&per_page=100".'}
+  : 'Candidates: every open issue labelled ready whose Issue Type is Product Backlog Item or Bug: gh issue list --state open --label ready --type "Product Backlog Item" --limit 500 --json number,title,labels,body, then the same with --type Bug.'}
 
 ${ELIGIBILITY}
-For each candidate set eligible and reason. areas = code areas it will touch: top-level src/ or tests/ projects plus shared files (README.md, docs/configuration-reference.md, .agents/10-contracts/routing-catalog.yaml, Directory.Packages.props, .github/workflows/*). Use the latest pre-start assessment comment if it lists them. Order oldest first unless labelled priority/high.`,
+For each candidate set eligible and reason. areas = code areas it will touch: top-level src/ or tests/ projects plus shared files (README.md, docs/configuration-reference.md, docs/specs/systems.md, Directory.Packages.props, .github/workflows/*). Use the latest pre-start assessment comment if it lists them. Order oldest first unless labelled priority/high.`,
   { label: 'select:ready', phase: 'Select', schema: SELECT_SCHEMA })
 
 const eligible = (selected?.items ?? []).filter(i => i.eligible)
@@ -93,15 +93,15 @@ log(`${work.length} item(s) to deliver`)
 // ── Prompts ───────────────────────────────────────────────────────────────
 const deliverPrompt = (item, runId) => `You are delivering Backlog Item #${item.number} ("${item.title}") in your own fresh git worktree, through one PR. Run id: ${runId} (unique; never reuse it).
 
-Authorisation: standing authorisation "backlog-automation" (.agents/10-contracts/consent-policy.yaml on origin/main) lets you claim, comment on and label THIS issue, commit, push a branch and open a PR for it. Verify it is present on origin/main first; if not, stop with outcome=blocked. Do not touch other issues or branches.
+Authorisation: standing authorisation "backlog-automation" (.specify/memory/workflow.json on origin/main) lets you claim, comment on and label THIS issue, commit, push a branch and open a PR for it. Verify it is present on origin/main first; if not, stop with outcome=blocked. Do not touch other issues or branches.
 
 1. Re-check eligibility NOW, immediately before doing anything: ${ELIGIBILITY} If any rule fails, stop with outcome=not-ready.
 2. Claim: gh issue edit ${item.number} --add-assignee @me --add-label in-progress. Remove in-progress when you finish, whatever the outcome.
 3. Branch backlog/${item.number}-<short-slug> from up-to-date origin/main.
-4. Live environment per .agents/20-guardrails/workflow/live-test-environment.md: Entra token used as the PAT (AZDEVOPS_SYSTEM_TEST_PAT, and SOURCE_PAT/TARGET_PAT for per-run copies), set for your test processes only and never printed or written; organisations and run id ${runId}. Preflight first; on failure stop with outcome=blocked ("live environment unavailable"). Per-run scenario copies must have every endpoint rewritten and the resolved config validated before running.
-5. Implement test-first per .agents/20-guardrails/workflow/test-first-workflow.md (RED → GREEN → REFACTOR). Follow the repo routing (CLAUDE.md).${DRY ? '\n   DRY RUN: do NOT implement. Stop after step 4, clean up, and return outcome=blocked with summary "dry run".' : ''}
-6. If a question needs the operator: raise or reuse a Decision via .agents/skills/nkda-backlog-item-create/SKILL.md, set the item's labels to blocked (removing ready), clean up, and return outcome=blocked with decisionsRaised.
-7. Run the completion protocol (.agents/20-guardrails/workflow/completion-protocol.md §A steps 0–6), every step, recording evidence per step. Run every test command with a hard timeout. Write the session evidence file (definition-of-done.md §9).
+4. Live environment per docs/specs/platform/rules-testing.md: Entra token used as the PAT (AZDEVOPS_SYSTEM_TEST_PAT, and SOURCE_PAT/TARGET_PAT for per-run copies), set for your test processes only and never printed or written; organisations and run id ${runId}. Preflight first; on failure stop with outcome=blocked ("live environment unavailable"). Per-run scenario copies must have every endpoint rewritten and the resolved config validated before running.
+5. Implement test-first per .specify/memory/workflow.json (RED → GREEN → REFACTOR). Follow the repo routing (CLAUDE.md).${DRY ? '\n   DRY RUN: do NOT implement. Stop after step 4, clean up, and return outcome=blocked with summary "dry run".' : ''}
+6. If a question needs Martin's answer: never raise an issue for it. Add the blocked tag (the item keeps its state), clean up, and return outcome=blocked with the question in questionsForMartin, to be asked in chat.
+7. Run the done checks (.specify/memory/done-checks.json), every step, recording evidence per step. Run every test command with a hard timeout. Write the session evidence file (definition-of-done.md §9).
 8. Commit (end messages with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"), push, and open the PR with the template filled in (completion report §B), "Closes #${item.number}", ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". If any step failed or is blocked, open it as a DRAFT and return outcome=pr-draft. Never enable auto-merge yourself.
 9. Clean up (step 6): only adpe2e-${runId}-* resources, your storage folder, scratch files and stray processes.
 10. Comment on #${item.number} with the PR link and your confidence.
@@ -110,8 +110,8 @@ Return the output schema. Confidence reflects your weakest evidence.`
 
 const verifyPrompt = (item, d) => `Independently verify PR #${d.prNumber} for Backlog Item #${item.number}. You did not write it; be sceptical. Read-only: do NOT change auto-merge, labels or the PR — the workflow applies the merge gate.
 
-1. Compare the change with every acceptance criterion and the Backlog Item DoD (.agents/20-guardrails/workflow/backlog-item-dod.md). List unmet criteria.
-2. In your own worktree, check out the PR branch and confirm the evidence is real: build; run the full non-live suite by TestCategory with a hard timeout; confirm the RED → GREEN trace; validate the session evidence (python scripts/guardrails/validate-evidence.py <file>). Do not re-run live tests; check their recorded observations are specific (counts, sampled items).
+1. Compare the change with every acceptance criterion and the Backlog Item DoD (.specify/memory/done-checks.json). List unmet criteria.
+2. In your own worktree, check out the PR branch and confirm the evidence is real: build; run the full non-live suite by TestCategory with a hard timeout; confirm the RED → GREEN trace. Do not re-run live tests; check their recorded observations are specific (counts, sampled items).
 3. Check for scope creep and Constitution violations.
 4. Author's report: ${JSON.stringify({ confidence: d.confidence, steps: d.steps, notDone: d.notDone, weakestEvidence: d.weakestEvidence })}
 5. Post one PR comment with your verdict and discrepancies.
@@ -171,7 +171,7 @@ while (pending.length || running.size) {
 phase('Report')
 await agent(
   `Write analysis/backlog/deliver-report.md for delivery run ${RUN}.
-Sections: 1. Summary (PR opened + auto-merge enabled/disabled with reason, draft PRs, blocked, failed, not ready). 2. Decisions waiting for the operator. 3. Per item: issue, PR, self-assessed vs verified confidence, discrepancies, not-done list, cleanup. 4. Skipped as ineligible: ${JSON.stringify(skipped.map(s => ({ issue: s.number, reason: s.reason })))}. 5. Next steps.
+Sections: 1. Summary (PR opened + auto-merge enabled/disabled with reason, draft PRs, blocked, failed, not ready). 2. Questions for Martin, to be asked in chat. 3. Per item: issue, PR, self-assessed vs verified confidence, discrepancies, not-done list, cleanup. 4. Skipped as ineligible: ${JSON.stringify(skipped.map(s => ({ issue: s.number, reason: s.reason })))}. 5. Next steps.
 Results:
 ${JSON.stringify(results, null, 2)}`,
   { label: 'report:deliver', phase: 'Report', effort: 'low' })
@@ -180,7 +180,7 @@ return {
   runId: RUN,
   delivered: results.filter(r => r?.outcome === 'pr-opened').map(r => ({ issue: r.issue, pr: r.prNumber, autoMerge: r.autoMerge, verifiedConfidence: r.verify?.verifiedConfidence })),
   drafts:    results.filter(r => r?.outcome === 'pr-draft').map(r => ({ issue: r.issue, pr: r.prNumber, summary: r.summary })),
-  blocked:   results.filter(r => r?.outcome === 'blocked').map(r => ({ issue: r.issue, summary: r.summary, decisions: r.decisionsRaised })),
+  blocked:   results.filter(r => r?.outcome === 'blocked').map(r => ({ issue: r.issue, summary: r.summary, questionsForMartin: r.questionsForMartin })),
   failed:    results.filter(r => r?.outcome === 'failed' || r?.outcome === 'not-ready').map(r => ({ issue: r.issue, outcome: r.outcome, summary: r.summary })),
   leftForLater: eligible.slice(MAX).map(i => i.number),
   reportPath: 'analysis/backlog/deliver-report.md',

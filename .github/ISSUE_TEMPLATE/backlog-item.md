@@ -1,8 +1,9 @@
 ---
-name: Backlog Item
+name: Product Backlog Item
 about: A unit of work. It is assessed pre-start for readiness and size, and broken into sub-issues if it is too big.
 title: ""
-labels: ["backlog-item", "needs-assessment"]
+type: "Product Backlog Item"
+labels: ["needs-assessment"]
 ---
 
 ## Outcome
@@ -38,7 +39,6 @@ labels: ["backlog-item", "needs-assessment"]
 ## Links
 
 - Depends on:
-- Decisions:
 - Spec: <!-- specs/NNN-name/, if any -->
 
 ## Live end-to-end proof
@@ -55,11 +55,11 @@ labels: ["backlog-item", "needs-assessment"]
 
 ## Pre-start assessment
 
-<!-- Completed before any work starts. See .agents/20-guardrails/workflow/backlog-item-workflow.md §2. -->
+<!-- Completed before any work starts. See the Definition of Workflow, .specify/memory/workflow.json. -->
 
 **Ready?**
 - [ ] Outcome and acceptance criteria are clear and testable
-- [ ] No open questions. Any that existed are raised as Decisions and ruled.
+- [ ] No open questions. Any that existed were asked of Martin and his answer is recorded in the repo.
 - [ ] Connectors, phases, agent placement (net481 TfsMigrationAgent vs net10 MigrationAgent) and the Migration Tools equivalent are identified
 - [ ] Dependencies are done
 
@@ -70,7 +70,7 @@ labels: ["backlog-item", "needs-assessment"]
 - [ ] Independently testable and shippable
 - [ ] No more than about 2 days of effort
 
-**Result:** ready / blocked (link Decision) / broken down into #, #, #
+**Result:** ready / blocked (the questions asked of Martin) / broken down into #, #, #
 
 <!-- If broken down:
      1. Create vertical-slice sub-issues with `gh issue create --parent <this>`.

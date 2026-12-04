@@ -10,7 +10,7 @@ namespace DevOpsMigrationPlatform.Abstractions.Agent.WorkItems;
 /// <summary>
 /// Pluggable connector-facing strategy for target lookup/provenance semantics.
 /// Cache/id-map lifecycle remains in shared WorkItem resolution processing flow.
-/// See <c>specs/013-ado-workitems-import/contracts/IWorkItemTarget.md</c> for details.
+/// See R-AGT-014 and R-AGT-033 (docs/specs/agent/) for details.
 /// </summary>
 public interface IWorkItemResolutionStrategy
 {

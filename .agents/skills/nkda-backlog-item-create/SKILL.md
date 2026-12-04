@@ -1,11 +1,11 @@
 ---
 name: nkda-backlog-item-create
-description: Drafts Backlog Items and Decision issues from a gap, assessment, or request using the repository issue templates, checks for duplicates, and creates them on GitHub with gh (optionally as sub-issues of a parent). Draft mode writes files only; create mode posts them.
+description: Drafts Backlog Items (work only; never an issue for a question) from a gap, assessment, or request using the repository issue templates, checks for duplicates, and creates them on GitHub with gh (optionally as sub-issues of a parent). Draft mode writes files only; create mode posts them.
 ---
 
 # Skill: Create Backlog Items
 
-Turn gaps into GitHub issues that follow `.github/ISSUE_TEMPLATE/backlog-item.md` and `.github/ISSUE_TEMPLATE/decision.md`. The workflow rules are in `.agents/20-guardrails/workflow/backlog-item-workflow.md`.
+Turn gaps into GitHub issues that follow `.github/ISSUE_TEMPLATE/backlog-item.md`. The workflow rules are in the Definition of Workflow, `.specify/memory/workflow.json`.
 
 ## Modes
 
@@ -14,13 +14,13 @@ Turn gaps into GitHub issues that follow `.github/ISSUE_TEMPLATE/backlog-item.md
 | **draft** (default) | Gap list, assessment text, or a request | `analysis/backlog/drafts/<slug>.md`, one file per issue, plus `analysis/backlog/drafts/index.json` |
 | **create** | An existing `index.json` that the operator has approved | Issues on GitHub. `index.json` is updated with the issue numbers. |
 
-Creating issues is outward-facing. Run **create** only when the operator has approved the drafts in this session, or when a workflow runs under the standing authorisation in `.agents/10-contracts/consent-policy.yaml`.
+Creating issues is outward-facing. Run **create** only when the operator has approved the drafts in this session, or when a workflow runs under the standing authorisation in `.specify/memory/workflow.json`.
 
 ## Steps
 
 ### 1. Load the context
 
-- Read both issue templates and `backlog-item-workflow.md` §1–§2.
+- Read the issue template and `backlog-item-workflow.md` §1–§2.
 - Check that `gh auth status` succeeds. Resolve the repository with `gh repo view --json nameWithOwner`.
 
 ### 2. Check for duplicates
@@ -40,28 +40,28 @@ For each candidate, run `gh issue list --state all --search "<key terms> in:titl
   - **azure-devops-migration-tools mapping rows:** fill these in where an equivalent exists.
   - **Links:** add `Depends on` links to other drafts by slug. They are resolved to numbers at create time.
   - Leave the *Pre-start assessment* and *Definition of Done* sections unchecked.
-  - Labels: `backlog-item` and `needs-assessment`.
-- **Decision:** use this for any gap that needs a ruling before work can start, such as a scope choice, a Constitution exemption, or a choice between approaches. Label it `decision`. Link it from the Backlog Items it blocks.
+  - Issue Type: *Product Backlog Item* (a defect: *Bug*, which flows the same way). Label: `needs-assessment`.
+- **A question is never an issue.** A gap that needs Martin's answer before work can start goes in the report's questions for Martin, to be asked in chat.
 - **Language:** never use the word "Epic". Call the work items "Backlog Items".
 
 ### 4. Write `index.json`
 
 ```json
-{ "items": [ { "slug": "", "type": "backlog-item|decision", "title": "", "file": "", "parent": null,
+{ "items": [ { "slug": "", "type": "Product Backlog Item|Bug", "title": "", "file": "", "parent": null,
   "dependsOn": [], "blocks": [], "labels": [], "likelyTooBig": false, "duplicateOf": null, "number": null } ] }
 ```
 
 ### 5. Create the issues (create mode only)
 
-1. Create the issues in dependency order: parents first, then Decisions, then the items that depend on them.
-2. For each item, run `gh issue create --title ... --body-file <file> --label <labels> [--parent <n>]`.
+1. Create the issues in dependency order: parents first, then the items that depend on them.
+2. For each item, run `gh issue create --title ... --body-file <file> --type "<type>" [--label needs-assessment] [--parent <n>]`.
 3. Write each new number back into `index.json`.
 4. Edit the bodies to replace slug references with `#<number>`, using `gh issue edit <n> --body-file`.
-5. Make sure each label exists before you use it. If it does not, run `gh label create <name> --force` with these colours: `backlog-item` 0E8A16, `needs-assessment` FBCA04, `ready` 1D76DB, `blocked` B60205, `broken-down` 5319E7, `decision` D93F0B.
+5. Make sure each label exists before you use it. If it does not, run `gh label create <name> --force` with these colours: `needs-assessment` FBCA04, `ready` 1D76DB, `blocked` B60205, `broken-down` 5319E7. Issue Types are the organisation's and are never created here.
 
 ### 6. Report
 
-Report a table with these columns: slug → number, type, parent, labels, duplicate or skipped. Then list the Decisions the operator needs to rule on.
+Report a table with these columns: slug → number, type, parent, labels, duplicate or skipped. Then list the questions for Martin, to be asked in chat.
 
 ## Rules
 

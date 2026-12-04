@@ -2,7 +2,7 @@
 
 Audience: Contributors touching agent runtime internals.
 
-This is a lightweight contributor overview of the runtime package boundary. The binding rules are in [.agents/20-guardrails/domains/package-rules.md](../.agents/20-guardrails/domains/package-rules.md), [.agents/20-guardrails/core/architecture-boundaries.md](../.agents/20-guardrails/core/architecture-boundaries.md), and [.agents/20-guardrails/domains/data-sovereignty-rules.md](../.agents/20-guardrails/domains/data-sovereignty-rules.md). The architectural decision is recorded in [adr/0016-unified-package-access.md](adr/0016-unified-package-access.md). The exact package layout remains in [package-format-reference.md](package-format-reference.md).
+This is a lightweight contributor overview of the runtime package boundary. The binding rules are in [docs/specs/package/rules.md](specs/package/rules.md), [docs/specs/architecture.md](specs/architecture.md), and [docs/specs/rules.md](specs/rules.md). The architectural decision is recorded in [adr/0016-unified-package-access.md](adr/0016-unified-package-access.md). The exact package layout remains in [package-format-reference.md](package-format-reference.md).
 
 ## What Contributors Need To Know
 

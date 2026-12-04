@@ -195,13 +195,13 @@ CLI code reads counters from the Channel 2 telemetry polling endpoint, not from 
 
 ### Rule
 
-> `QueueCommand` (and any future command that renders live progress) consumes both Channel 1 (SSE) and Channel 2 (polling) from the ControlPlane and does not wire to an in-process `IProgressSink`. The CLI is never in the same process as the Migration Agent in any production topology. Enforced constraints are in `.agents/20-guardrails/domains/cli-tui-rules.md`.
+> `QueueCommand` (and any future command that renders live progress) consumes both Channel 1 (SSE) and Channel 2 (polling) from the ControlPlane and does not wire to an in-process `IProgressSink`. The CLI is never in the same process as the Migration Agent in any production topology. Enforced constraints are in `docs/specs/cli/rules.md`.
 
 ---
 
 ## Commands
 
-Commands are organised into four groups. See [.agents/30-context/domains/cli-commands.md](../.agents/30-context/domains/cli-commands.md) for the canonical machine-readable reference.
+Commands are organised into four groups. See [docs/specs/cli/README.md](specs/cli/README.md) for the canonical reference.
 
 ---
 
@@ -337,7 +337,7 @@ Before any execution, the CLI converts the local config file into a `Job` (dispa
 4. Normalise `artefacts.path` to a URI (`file:///` prefix if a bare filesystem path is given).
 5. Construct the `Job` — set `Kind` from `mode`, `Connectors` from **both** `Source.Type` and `Target.Type` (`QueueCommand.GetConnectors`; Inventory/Dependencies use the organisations list), serialise the config JSON into `Job.ConfigPayload`. The control plane leases the job only to an agent advertising every connector, so a TFS-source / ADO-target config is not routable today — split it into an Export job and an Import job.
 
-The local config file is never sent directly anywhere. The `Job` (with `ConfigPayload`) is the only artefact that crosses boundaries. See [.agents/30-context/domains/job-lifecycle.md](../.agents/30-context/domains/job-lifecycle.md).
+The local config file is never sent directly anywhere. The `Job` (with `ConfigPayload`) is the only artefact that crosses boundaries. See [docs/specs/control-plane/behaviour.md](specs/control-plane/behaviour.md).
 
 ---
 

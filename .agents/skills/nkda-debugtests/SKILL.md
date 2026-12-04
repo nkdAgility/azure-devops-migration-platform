@@ -19,7 +19,7 @@ Use this skill whenever:
 The complete step-by-step workflow is in:
 
 ```text
-.agents/20-guardrails/workflow/failing-tests-workflow.md
+.specify/memory/workflow.json
 ```
 
 Read it. Follow every step. Do not improvise.
@@ -242,7 +242,7 @@ re-run of the same commit is a real defect until the agent log proves otherwise.
 
 ## Related
 
-- Full workflow: `.agents/20-guardrails/workflow/failing-tests-workflow.md`
+- Full workflow: `.specify/memory/workflow.json`
 - Verification gate: `.agents/skills/verification-before-completion/SKILL.md`
 - Deep debugging: `.agents/skills/systematic-debugging/SKILL.md`
-- Mandatory test-fix loop: `.agents/20-guardrails/workflow/testing-rules.md`
+- Mandatory test-fix loop: `docs/specs/platform/rules-testing.md`

@@ -10,7 +10,7 @@ After cloning, run once (requires Windows Developer Mode or Administrator for th
 .\.agents\configure.ps1
 ```
 
-This hardlinks the agent entry files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) and the nested per-directory `AGENTS.md` stubs to their canonical sources under `.agents/`, and registers the `.githooks` hooks that keep those links repaired after every checkout and pull. A fresh clone already has correct file *content* without this step — the script enables edit-sync and self-repair. Git cannot run scripts on clone by design, so this one manual step is required.
+This hardlinks the agent entry files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) to their canonical source under `.agents/`, and registers the `.githooks` hooks that keep those links repaired after every checkout and pull. A fresh clone already has correct file *content* without this step — the script enables edit-sync and self-repair. Git cannot run scripts on clone by design, so this one manual step is required. The entry file points agents at the specification in [docs/specs](specs/systems.md); there are no per-directory `AGENTS.md` files.
 
 ## Start Here
 
@@ -29,7 +29,7 @@ Contributors must use a tests-first workflow.
 - GREEN: make the minimal code change that turns that test green, then widen verification.
 - REFACTOR: clean up only after the changed slice is green, while keeping it green.
 
-This repository treats production-first additions as non-compliant work. The exact enforcement lives in [test-first-workflow.md](../.agents/20-guardrails/workflow/test-first-workflow.md) and [definition-of-done.md](../.agents/20-guardrails/workflow/definition-of-done.md). The contributor-facing explanation lives in [testing-guide.md](testing-guide.md).
+This repository treats production-first additions as non-compliant work. The exact enforcement lives in the constitution, [R-CON-007](../.specify/memory/constitution.md), and the done checks in [done-checks.json](../.specify/memory/done-checks.json). The contributor-facing explanation lives in [testing-guide.md](testing-guide.md).
 
 ## Testing
 
@@ -83,6 +83,6 @@ For architectural information, start with:
 - [module-development-guide.md](module-development-guide.md)
 - [connector-development-guide.md](connector-development-guide.md)
 
-Agents and automation are additionally constrained by the guardrails under [.agents/20-guardrails](../.agents/20-guardrails/README.md).
+Agents and automation are additionally constrained by the rules in [docs/specs](specs/rules.md) and the [constitution](../.specify/memory/constitution.md).
 
 

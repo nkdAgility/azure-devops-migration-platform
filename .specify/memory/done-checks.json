@@ -1,0 +1,6 @@
+{
+  "$comment": "ADMP's done checks, run by done-checks.ps1 only for a change to product code (src/). build: the solution build. test: every in-process test (unit, domain, integration). proof: the end-to-end scenarios on the Simulated connector.",
+  "build": "pwsh -NoProfile -File ./build.ps1 Build",
+  "test": "pwsh -NoProfile -File ./build.ps1 CodeTest",
+  "proof": "pwsh -NoProfile -File ./build.ps1 SystemTest_Simulated"
+}

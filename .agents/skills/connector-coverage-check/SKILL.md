@@ -36,11 +36,11 @@ When this skill is active, inspect the target for connector coverage completenes
 
 Before executing, read the following context files:
 
-- `.agents/20-guardrails/core/coding-standards.md` — Full Connector Implementation Required section
-- `.agents/20-guardrails/domains/migration-rules.md` — Connector-specific rules (AzureDevOps, TFS, Simulated)
+- R-CNX-001 (`docs/specs/connectors/rules.md`) — every connector capability exists for all three connectors
+- `docs/specs/connectors/rules.md` — Connector-specific rules (AzureDevOps, TFS, Simulated)
 - `docs/capabilities-guide.md` — Source type capabilities and constraints
 - `docs/agent-hosting.md` — TFS Migration Agent specification (for TFS capability assessment)
-- `.agents/20-guardrails/core/architecture-boundaries.md` — Module isolation and abstraction rules
+- `docs/specs/architecture.md` — Module isolation and abstraction rules
 
 These files establish the connector architecture and capability boundaries.
 

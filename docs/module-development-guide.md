@@ -71,7 +71,7 @@ flowchart LR
 Every module exposes platform-owned, non-user-editable anatomy metadata via
 `IModule.Contract` (`IModuleContract`, in `DevOpsMigrationPlatform.Abstractions.Agent.Modules`).
 The contract declares exactly three aspects, mirroring the module's configuration shape
-(ConfigVersion 2.0 — see `.agents/10-contracts/specs/module-anatomy-contract.md` and ADR 0028):
+(ConfigVersion 2.0 — see `docs/specs/agent/contracts-modules.md` and ADR 0028):
 
 | Aspect | Definition type | Responsibility |
 |---|---|---|
@@ -338,7 +338,7 @@ The package output is identical to an ADO export — the same `WorkItems/yyyy-MM
 
 ### Adding a New Module
 
-See [.agents/20-guardrails/domains/module-rules.md](../.agents/20-guardrails/domains/module-rules.md) for the full checklist.
+See [docs/specs/agent/rules.md](specs/agent/rules.md) for the full checklist.
 
 > **Naming convention**: modules are named by *domain* (`WorkItems`, `Identities`, `Teams`, `Git`), not by operation. One module handles both export and import for its domain. `Scopes` are mandatory selection criteria (e.g. a `wiql` scope for WorkItems). The `Extensions` array controls which sub-data is collected.
 

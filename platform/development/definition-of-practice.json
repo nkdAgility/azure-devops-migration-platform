@@ -3,31 +3,31 @@
   "version": 1,
   "rules": {
     "constitution": ".specify/memory/constitution.md",
-    "testingRules": ".agents/20-guardrails/workflow/testing-rules.md",
+    "testingRules": "docs/specs/platform/rules-testing.md",
     "testingGuide": "docs/testing-guide.md",
-    "codingStandards": ".agents/20-guardrails/core/coding-standards.md",
-    "architectureBoundaries": ".agents/20-guardrails/core/architecture-boundaries.md",
-    "observability": ".agents/20-guardrails/domains/observability-requirements.md",
-    "definitionOfDone": ".agents/20-guardrails/workflow/definition-of-done.md",
-    "surfaceCatalog": ".agents/10-contracts/surface-catalog.yaml",
-    "seamCatalog": ".agents/10-contracts/seam-catalog.yaml",
-    "capabilityEthos": ".agents/20-guardrails/core/capability-ethos-rules.md",
+    "codingStandards": "docs/specs/rules.md",
+    "architectureBoundaries": "docs/specs/architecture.md",
+    "observability": "docs/specs/agent/rules-observability.md",
+    "definitionOfDone": ".specify/memory/done-checks.json",
+    "surfaceCatalog": "docs/specs/seams.md",
+    "seamCatalog": "docs/specs/seams.md",
+    "capabilityEthos": "docs/specs/connectors/rules.md",
     "agentConstitution": "AGENTS.md",
-    "manifest": ".agents/00-entry/manifest.yaml",
-    "taskProfiles": ".agents/00-entry/task-profiles.yaml",
-    "readingOrder": ".agents/00-entry/reading-order.md",
-    "failingTestsProcedure": ".agents/20-guardrails/workflow/failing-tests-workflow.md",
-    "testFirst": ".agents/20-guardrails/workflow/test-first-workflow.md",
-    "taxonomy": ".agents/20-guardrails/core/taxonomy-naming.md",
-    "changeGovernance": ".agents/20-guardrails/core/change-governance.md",
-    "configuration": ".agents/20-guardrails/domains/configuration-rules.md",
-    "security": ".agents/20-guardrails/domains/security-rules.md",
-    "nonFunctional": ".agents/20-guardrails/workflow/engineering-nonfunctional-rules.md",
-    "documentation": ".agents/20-guardrails/workflow/documentation-rules.md"
+    "manifest": "docs/specs/systems.md",
+    "taskProfiles": "docs/specs/systems.md",
+    "readingOrder": "AGENTS.md",
+    "failingTestsProcedure": "docs/specs/platform/rules-testing.md",
+    "testFirst": "docs/specs/platform/rules-testing.md",
+    "taxonomy": "docs/specs/lexicon.md",
+    "changeGovernance": ".specify/memory/workflow.json",
+    "configuration": "docs/specs/connectors/rules-configuration.md",
+    "security": "docs/specs/rules.md",
+    "nonFunctional": "docs/specs/platform/rules.md",
+    "documentation": "docs/specs/platform/rules.md"
   },
   "architecture": {
     "rootNamespace": "DevOpsMigrationPlatform",
-    "subsystemDocs": ".agents/30-context/architecture/",
+    "subsystemDocs": "docs/specs/",
     "innerRing": [
       "DevOpsMigrationPlatform.Abstractions",
       "DevOpsMigrationPlatform.Abstractions.Agent",
@@ -139,7 +139,7 @@
         "needs": "The full system active against live Azure DevOps or TFS; environment-gated."
       }
     ],
-    "dualTagRule": "Every test carries both its parent family tag (CodeTest or SystemTest) and its specific category tag (testing-rules.md). SystemTest_Smoke is operator-designated and is not a promotion level.",
+    "dualTagRule": "Every test carries both its parent family tag (CodeTest or SystemTest) and its specific category tag (R-CON-008). SystemTest_Smoke is operator-designated and is not a promotion level.",
     "extraWastePatterns": [
       "Export test (ExportAsync) with no check that IPackageAccess holds the expected path",
       "Export test with no check that the written file is non-empty (length > 0 / line count > 0)",
@@ -197,20 +197,15 @@
       "tests/DevOpsMigrationPlatform.TfsMigrationAgent.Tests"
     ],
     "categoryGuide": [
-      ".agents/20-guardrails/workflow/testing-rules.md",
+      "docs/specs/platform/rules-testing.md",
       "docs/testing-guide.md"
     ],
     "classTags": "required",
-    "sessionEvidence": {
-      "dir": "Logs/atdd-sessions",
-      "schema": ".agents/50-evidence/session-evidence.schema.json",
-      "validate": "python scripts/guardrails/validate-evidence.py"
-    },
     "runOne": "pwsh ./build.ps1 RunTest \"<TestName>\""
   },
   "changeClasses": {
-    "file": ".agents/10-contracts/change-classes.yaml",
-    "consent": ".agents/10-contracts/consent-policy.yaml"
+    "file": ".specify/memory/workflow.json",
+    "consent": ".specify/memory/workflow.json"
   },
   "variants": {
     "items": [
@@ -263,7 +258,7 @@
     }
   },
   "observability": {
-    "model": ".agents/30-context/domains/telemetry-model.md",
+    "model": "docs/specs/agent/rules-observability.md",
     "nameRegistries": [
       "src/DevOpsMigrationPlatform.Abstractions/Telemetry/WellKnownActivitySourceNames.cs",
       "src/DevOpsMigrationPlatform.Abstractions/Telemetry/WellKnownMeterNames.cs",
@@ -289,7 +284,7 @@
     "map": {
       "cli-command": [
         "docs/cli-guide.md",
-        ".agents/30-context/domains/cli-commands.md"
+        "docs/specs/cli/behaviour.md"
       ],
       "configuration": [
         "docs/configuration-reference.md"
@@ -299,31 +294,31 @@
       ],
       "job-or-worker": [
         "docs/agent-hosting.md",
-        ".agents/30-context/domains/job-lifecycle.md"
+        "docs/specs/control-plane/behaviour.md"
       ],
       "connector": [
         "docs/capabilities-guide.md"
       ],
       "package-layout": [
-        ".agents/30-context/domains/migration-package-concept.md"
+        "docs/specs/package/contracts.md"
       ],
       "workitems-folder": [
-        ".agents/30-context/domains/workitems-format-summary.md"
+        "docs/specs/package/contracts.md"
       ],
       "streaming-import": [
-        ".agents/30-context/domains/import-streaming.md"
+        "docs/specs/agent/behaviour-workitems.md"
       ],
       "checkpointing": [
-        ".agents/30-context/domains/checkpointing-summary.md"
+        "docs/specs/agent/contracts.md"
       ],
       "package-and-state-stores": [
-        ".agents/30-context/domains/package-manager.md"
+        "docs/specs/package/contracts.md"
       ],
       "telemetry": [
-        ".agents/30-context/domains/telemetry-model.md"
+        "docs/specs/agent/rules-observability.md"
       ],
       "identity-mapping": [
-        ".agents/30-context/domains/identity-and-mapping.md"
+        "docs/specs/agent/rules-workitems.md"
       ],
       "aspire": [
         "docs/development-setup.md"
@@ -351,7 +346,7 @@
       ]
     },
     "references": {
-      "commands": ".agents/30-context/domains/cli-commands.md",
+      "commands": "docs/specs/cli/behaviour.md",
       "configuration": "docs/configuration-reference.md",
       "architecture": "docs/architecture.md"
     },
@@ -377,8 +372,8 @@
     "dataClassification": "Never add real project names, organisation URLs, attachment paths or field values; use placeholders such as <project-name> and <org-url>.",
     "layout": {
       "guides": "docs",
-      "context": ".agents/30-context",
-      "guardrails": ".agents/20-guardrails"
+      "context": "docs/specs",
+      "guardrails": "docs/specs"
     },
     "entryFiles": [
       ".agents/agents.md",
@@ -403,15 +398,14 @@
       "analysis/pending-actions.md is reviewed and newly completed items are removed."
     ],
     "indexes": {
-      "guardrails": ".agents/20-guardrails/README.md",
-      "context": ".agents/90-index/context-index.md",
+      "guardrails": "docs/specs/rules.md",
+      "context": "docs/specs/systems.md",
       "guides": "docs/README.md"
     },
-    "terminology": ".agents/30-context/primers/terminology.md"
+    "terminology": "docs/specs/lexicon.md"
   },
   "speckit": {
     "featuresFolder": "specs",
-    "preflight": "pwsh ./scripts/guardrails/validate-orchestrator.ps1",
     "gates": {
       "before": [
         "/nkda-core-tasks-architecture-compliance",
@@ -429,20 +423,6 @@
       ".agents/commands",
       ".agents/skills"
     ],
-    "requiredHooks": [
-      {
-        "hook": "before_implement",
-        "command": "speckit.superb.tdd"
-      },
-      {
-        "hook": "after_implement",
-        "command": "speckit.superb.verify"
-      },
-      {
-        "hook": "after_tasks",
-        "command": "speckit.superb.review"
-      }
-    ],
     "requiredArtefacts": [
       ".agents/commands/nkda-tddsn-autonomous.md",
       ".agents/commands/nkda-core-tasks-architecture-compliance.md",
@@ -456,7 +436,7 @@
       "net10",
       "net481"
     ],
-    "boundary": ".agents/20-guardrails/core/runtime-compatibility-net10-net481.md",
+    "boundary": "docs/specs/connectors/rules.md",
     "constraints": [
       "TfsObjectModel COM interop must remain in net481-only projects.",
       "Shared abstractions must remain multi-targeted."
@@ -466,35 +446,17 @@
   "harness": {
     "catalogs": [
       {
-        "file": ".agents/10-contracts/routing-catalog.yaml"
+        "file": "docs/specs/seams.md"
       },
       {
-        "file": ".agents/00-entry/task-profiles.yaml"
+        "file": "docs/specs/systems.md"
       },
       {
-        "file": ".agents/10-contracts/change-classes.yaml"
-      },
-      {
-        "file": ".agents/10-contracts/consent-policy.yaml"
-      },
-      {
-        "file": ".agents/10-contracts/surface-catalog.yaml"
-      },
-      {
-        "file": ".agents/10-contracts/seam-catalog.yaml"
+        "file": ".specify/memory/workflow.json"
       }
     ],
-    "routingCatalog": ".agents/10-contracts/routing-catalog.yaml",
-    "taskProfiles": ".agents/00-entry/task-profiles.yaml",
-    "adrDigest": {
-      "adrFolder": "docs/adr",
-      "file": ".agents/30-context/domains/decision-records-summary.md",
-      "heading": "^## ADR (\\d{4})"
-    },
-    "contextIndex": {
-      "file": ".agents/90-index/context-index.md",
-      "domainsFolder": ".agents/30-context/domains"
-    },
+    "routingCatalog": "docs/specs/systems.md",
+    "taskProfiles": "docs/specs/systems.md",
     "links": [
       {
         "target": ".agents/agents.md",
@@ -505,74 +467,7 @@
         ]
       }
     ],
-    "stubs": [
-      {
-        "stub": ".agents/40-stubs/controlplane.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.ControlPlane",
-          "src/DevOpsMigrationPlatform.ControlPlaneHost"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/cli.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.CLI.Migration"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/infrastructure-agent.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.Infrastructure.Agent"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/migration-agent.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.MigrationAgent"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/net481.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.TfsMigrationAgent",
-          "src/DevOpsMigrationPlatform.Infrastructure.TfsObjectModel"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/simulated-connector.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.Infrastructure.Simulated"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/storage-adapters.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.Infrastructure.Storage.FileSystem",
-          "src/DevOpsMigrationPlatform.Infrastructure.Storage.AzureBlob"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/azuredevops-connector.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.Infrastructure.AzureDevOps"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/abstractions.md",
-        "folders": [
-          "src/DevOpsMigrationPlatform.Abstractions",
-          "src/DevOpsMigrationPlatform.Abstractions.Agent",
-          "src/DevOpsMigrationPlatform.Abstractions.ControlPlane",
-          "src/DevOpsMigrationPlatform.Abstractions.Storage"
-        ]
-      },
-      {
-        "stub": ".agents/40-stubs/tests.md",
-        "folders": [
-          "tests"
-        ]
-      }
-    ],
+    "stubs": [],
     "exemptFolders": [
       {
         "folder": "src/DevOpsMigrationPlatform.AppHost",

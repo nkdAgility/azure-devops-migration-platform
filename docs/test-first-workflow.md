@@ -4,7 +4,7 @@
 **Purpose:** The full session model — phases, handoffs, session logging, preconditions, and adoption paths — for the repository's tests-first delivery workflow.
 
 The enforceable rules for this workflow live in
-[`.agents/20-guardrails/workflow/test-first-workflow.md`](../.agents/20-guardrails/workflow/test-first-workflow.md).
+the Definition of Workflow, [`.specify/memory/workflow.json`](../.specify/memory/workflow.json), and the constitution, [R-CON-007](../.specify/memory/constitution.md).
 This document explains how to run a compliant session.
 
 One scenario = one session = one commit.
@@ -41,7 +41,7 @@ Specification hardening also records a **Capability Seam Decision** for each con
 
 Missing this decision block is a hard stop.
 
-Specification hardening also completes a non-skill architecture-perspectives gate for touched scope using `.agents/20-guardrails/core/architecture-perspectives-ethos.md`. This gate is mandatory even when architecture-review skills are not invoked.
+Specification hardening also completes a non-skill architecture-perspectives gate for touched scope using `docs/specs/architecture.md`. This gate is mandatory even when architecture-review skills are not invoked.
 
 ### RED → GREEN → REFACTOR
 
@@ -63,7 +63,7 @@ Implementation execution also runs `.agents/commands/nkda-tddsn-autonomous.md` s
 | --- | --- | --- | --- |
 | 1. Specification | speckit.specify | `spec.md` | Human approval of spec |
 | 2. Spec Hardening | `.agents/skills/nkda-archimprove-red-team-review` + `.agents/skills/nkda-observability-contract` + `.agents/skills/nkda-archcheck-architecture-review` | Reviewed and corrected `spec.md` plus review outputs | All blocking architecture, observability, and red-team findings resolved or explicitly approved by the human before continuing |
-| 2a. Perspectives Gate | Guardrail-driven review against `.agents/20-guardrails/core/architecture-perspectives-ethos.md` | Perspective evidence for touched scope | Pass required for all six perspectives before Test Generation |
+| 2a. Perspectives Gate | Rule-driven review against `docs/specs/architecture.md` | Perspective evidence for touched scope | Pass required for all six perspectives before Test Generation |
 | 3. Test Generation | Agent, using the `tests/DevOpsMigrationPlatform.Testing.Dsl` builders/runners | Code-first DSL behavioural tests (`tests/<Project>.Tests/<Area>/<Behaviour>Tests.cs`) | Tests compile and fail for the intended missing behaviour (RED) |
 | 4. Implementation | `.agents/commands/nkda-tddsn-autonomous.md` | Production code plus six NKDA TDD Safety Net artefacts | Minimal code turns the relevant tests green, a fresh full-suite run is green, refactor stays green, and the command produces all required outputs |
 | 5. Review | review skill | Verdict in session log | Pass verdict (no blockers) |
@@ -170,5 +170,5 @@ Sessions can start at any phase if prior phases are already complete:
 
 - [`failing-tests-workflow.md`](failing-tests-workflow.md) — procedure when tests fail
 - [`testing-guide.md`](testing-guide.md) — testing model and conventions
-- [`.agents/20-guardrails/workflow/test-first-workflow.md`](../.agents/20-guardrails/workflow/test-first-workflow.md) — the enforced rules
-- [`.agents/20-guardrails/workflow/definition-of-done.md`](../.agents/20-guardrails/workflow/definition-of-done.md) — completion criteria
+- [`.specify/memory/workflow.json`](../.specify/memory/workflow.json) — the enforced workflow
+- [`.specify/memory/done-checks.json`](../.specify/memory/done-checks.json) — completion criteria

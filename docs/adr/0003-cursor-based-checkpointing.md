@@ -31,5 +31,5 @@ Checkpoints are cursor-based. Each project/module/action combination records the
 
 ## Related
 
-- [.agents/30-context/domains/checkpointing-summary.md](../../.agents/30-context/domains/checkpointing-summary.md) — checkpointing model details
-- [.agents/20-guardrails/domains/migration-rules.md](../../.agents/20-guardrails/domains/migration-rules.md) — resumability rules
+- [docs/specs/package/README.md](../specs/package/README.md) — checkpointing model details
+- [docs/specs/agent/rules.md](../specs/agent/rules.md) — resumability rules

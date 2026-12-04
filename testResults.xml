@@ -1,0 +1,206 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<test-results xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="nunit_schema_2.5.xsd" name="Pester" total="77" errors="0" failures="4" not-run="0" inconclusive="0" ignored="0" skipped="0" invalid="0" date="2026-12-04" time="11:41:34">
+  <environment user="MartinHinshelwoodNKD" user-domain="AzureAD" nunit-version="2.5.8.0" os-version="10.0.26340" machine-name="NKDA-BEHEMOTH" clr-version="11.0.0" cwd="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b" platform="Microsoft Windows 11 Business Insider Preview|C:\WINDOWS|\Device\Harddisk0\Partition3" />
+  <culture-info current-culture="en-GB" current-uiculture="en-GB" />
+  <test-suite type="TestFixture" name="Pester" executed="True" result="Failure" success="False" time="29.7612" asserts="0" description="Pester">
+    <results>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\definition-of-workflow-live-proof.Tests.ps1" executed="True" result="Success" success="True" time="0.9633" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\definition-of-workflow-live-proof.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Live end-to-end proof in the Definition of Workflow" executed="True" result="Success" success="True" time="0.3143" asserts="0" description="Live end-to-end proof in the Definition of Workflow">
+            <results>
+              <test-case description="Ready needs both live scenarios named" name="Live end-to-end proof in the Definition of Workflow.Ready needs both live scenarios named" time="0.1366" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Done is not met by ticked boxes alone" name="Live end-to-end proof in the Definition of Workflow.Done is not met by ticked boxes alone" time="0.0211" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Done is not met by one path only" name="Live end-to-end proof in the Definition of Workflow.Done is not met by one path only" time="0.0237" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Done is met when both runs are evidenced with the target inspected" name="Live end-to-end proof in the Definition of Workflow.Done is met when both runs are evidenced with the target inspected" time="0.0174" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="ParentDone needs both runs for the whole outcome" name="Live end-to-end proof in the Definition of Workflow.ParentDone needs both runs for the whole outcome" time="0.022" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\definition-of-workflow-slices.Tests.ps1" executed="True" result="Success" success="True" time="0.2896" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\definition-of-workflow-slices.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="BrokenDown needs every slice shippable alone" executed="True" result="Success" success="True" time="0.1473" asserts="0" description="BrokenDown needs every slice shippable alone">
+            <results>
+              <test-case description="is met when every slice names its value and both scenarios" name="BrokenDown needs every slice shippable alone.is met when every slice names its value and both scenarios" time="0.0365" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="is not met by a bare list of sub-issues (the #169 proposal)" name="BrokenDown needs every slice shippable alone.is not met by a bare list of sub-issues (the #169 proposal)" time="0.019" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="is not met when one slice lacks its scenarios" name="BrokenDown needs every slice shippable alone.is not met when one slice lacks its scenarios" time="0.0317" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="is met when a preparing slice writes why shipping together would fail" name="BrokenDown needs every slice shippable alone.is met when a preparing slice writes why shipping together would fail" time="0.0205" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="is not met when one slice names no value" name="BrokenDown needs every slice shippable alone.is not met when one slice names no value" time="0.0198" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-ProductEditInMainCheckout.Tests.ps1" executed="True" result="Failure" success="False" time="5.0488" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-ProductEditInMainCheckout.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Deny-ProductEditInMainCheckout hook" executed="True" result="Failure" success="False" time="4.8898" asserts="0" description="Deny-ProductEditInMainCheckout hook">
+            <results>
+              <test-case description="refuses an Edit as well as a Write" name="Deny-ProductEditInMainCheckout hook.refuses an Edit as well as a Write" time="0.4834" asserts="0" success="False" result="Failure" executed="True">
+                <failure>
+                  <message>Expected 2, but got 0.</message>
+                  <stack-trace>at (Invoke-Hook (Join-Path $main 'src\a.cs') 'Edit').Code | Should -Be 2, D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-ProductEditInMainCheckout.Tests.ps1:27</stack-trace>
+                </failure>
+              </test-case>
+              <test-case description="allows the same file in a worktree" name="Deny-ProductEditInMainCheckout hook.allows the same file in a worktree" time="0.5345" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="allows workflow and notes files in the main checkout" name="Deny-ProductEditInMainCheckout hook.allows workflow and notes files in the main checkout" time="1.1415" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="allows src/ edits when the hook runs from inside a worktree (its .git is a file)" name="Deny-ProductEditInMainCheckout hook.allows src/ edits when the hook runs from inside a worktree (its .git is a file)" time="0.5384" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="allows paths outside this repository" name="Deny-ProductEditInMainCheckout hook.allows paths outside this repository" time="0.5052" asserts="0" success="True" result="Success" executed="True" />
+              <test-suite type="ParameterizedTest" name="Deny-ProductEditInMainCheckout hook.refuses &lt;rel&gt; in the main checkout" executed="True" result="Failure" success="False" time="1.6722" asserts="0" description="refuses &lt;rel&gt; in the main checkout">
+                <results>
+                  <test-case description="refuses src\DevOpsMigrationPlatform.Abstractions\Jobs\Job.cs in the main checkout" name="Deny-ProductEditInMainCheckout hook.refuses src\DevOpsMigrationPlatform.Abstractions\Jobs\Job.cs in the main checkout" time="0.7385" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>Expected 2, but got 0.</message>
+                      <stack-trace>at $r.Code | Should -Be 2, D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-ProductEditInMainCheckout.Tests.ps1:23</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="refuses tests\DevOpsMigrationPlatform.ControlPlane.Tests\Services\X.cs in the main checkout" name="Deny-ProductEditInMainCheckout hook.refuses tests\DevOpsMigrationPlatform.ControlPlane.Tests\Services\X.cs in the main checkout" time="0.4708" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>Expected 2, but got 0.</message>
+                      <stack-trace>at $r.Code | Should -Be 2, D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-ProductEditInMainCheckout.Tests.ps1:23</stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case description="refuses docs\adr\0035-x.md in the main checkout" name="Deny-ProductEditInMainCheckout hook.refuses docs\adr\0035-x.md in the main checkout" time="0.4629" asserts="0" success="False" result="Failure" executed="True">
+                    <failure>
+                      <message>Expected 2, but got 0.</message>
+                      <stack-trace>at $r.Code | Should -Be 2, D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-ProductEditInMainCheckout.Tests.ps1:23</stack-trace>
+                    </failure>
+                  </test-case>
+                </results>
+              </test-suite>
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-Python.Tests.ps1" executed="True" result="Success" success="True" time="12.2234" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Deny-Python.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Deny-Python hook" executed="True" result="Success" success="True" time="12.0325" asserts="0" description="Deny-Python hook">
+            <results>
+              <test-case description="refuses writing a .py file" name="Deny-Python hook.refuses writing a .py file" time="0.522" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="refuses editing a notebook" name="Deny-Python hook.refuses editing a notebook" time="0.4576" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="allows ordinary edits and commands" name="Deny-Python hook.allows ordinary edits and commands" time="1.3947" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="allows a commit message that talks about Python" name="Deny-Python hook.allows a commit message that talks about Python" time="0.4858" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="names the refused tool in its message" name="Deny-Python hook.names the refused tool in its message" time="0.4739" asserts="0" success="True" result="Success" executed="True" />
+              <test-suite type="ParameterizedTest" name="Deny-Python hook.refuses a command that runs &lt;cmd&gt;" executed="True" result="Success" success="True" time="5.356" asserts="0" description="refuses a command that runs &lt;cmd&gt;">
+                <results>
+                  <test-case description="refuses a command that runs python scripts/x.py" name="Deny-Python hook.refuses a command that runs python scripts/x.py" time="0.9179" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses a command that runs python3 -c &quot;print(1)&quot;" name="Deny-Python hook.refuses a command that runs python3 -c &quot;print(1)&quot;" time="0.8872" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses a command that runs py -3 x" name="Deny-Python hook.refuses a command that runs py -3 x" time="0.8732" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses a command that runs pip install pyyaml" name="Deny-Python hook.refuses a command that runs pip install pyyaml" time="0.9005" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses a command that runs git status; pip3 install x" name="Deny-Python hook.refuses a command that runs git status; pip3 install x" time="0.8906" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses a command that runs uv run x" name="Deny-Python hook.refuses a command that runs uv run x" time="0.8865" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="ParameterizedTest" name="Deny-Python hook.allows pinned Spec Kit v1.4.1 through uvx: &lt;cmd&gt;" executed="True" result="Success" success="True" time="0.9285" asserts="0" description="allows pinned Spec Kit v1.4.1 through uvx: &lt;cmd&gt;">
+                <results>
+                  <test-case description="allows pinned Spec Kit v1.4.1 through uvx: uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify init --here --force --integration claude --script ps" name="Deny-Python hook.allows pinned Spec Kit v1.4.1 through uvx: uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify init --here --force --integration claude --script ps" time="0.4862" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="allows pinned Spec Kit v1.4.1 through uvx: uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify extension add D:\x\common --dev" name="Deny-Python hook.allows pinned Spec Kit v1.4.1 through uvx: uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify extension add D:\x\common --dev" time="0.4423" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+              <test-suite type="ParameterizedTest" name="Deny-Python hook.refuses any other uvx use: &lt;cmd&gt;" executed="True" result="Success" success="True" time="2.4073" asserts="0" description="refuses any other uvx use: &lt;cmd&gt;">
+                <results>
+                  <test-case description="refuses any other uvx use: uvx ruff check" name="Deny-Python hook.refuses any other uvx use: uvx ruff check" time="0.5304" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses any other uvx use: uvx --from git+https://github.com/github/spec-kit.git@v1.4.2 specify init --here" name="Deny-Python hook.refuses any other uvx use: uvx --from git+https://github.com/github/spec-kit.git@v1.4.2 specify init --here" time="0.4789" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses any other uvx use: uvx --from git+https://github.com/github/spec-kit.git specify init --here" name="Deny-Python hook.refuses any other uvx use: uvx --from git+https://github.com/github/spec-kit.git specify init --here" time="0.4802" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses any other uvx use: uvx --from git+https://github.com/someone/spec-kit.git@v1.4.1 specify init" name="Deny-Python hook.refuses any other uvx use: uvx --from git+https://github.com/someone/spec-kit.git@v1.4.1 specify init" time="0.4623" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="refuses any other uvx use: uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify init; python x.py" name="Deny-Python hook.refuses any other uvx use: uvx --from git+https://github.com/github/spec-kit.git@v1.4.1 specify init; python x.py" time="0.4555" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\groom-workflow-slices.Tests.ps1" executed="True" result="Success" success="True" time="0.8288" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\groom-workflow-slices.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Groom workflow slice check" executed="True" result="Success" success="True" time="0.6877" asserts="0" description="Groom workflow slice check">
+            <results>
+              <test-case description="refuses #169-style phase slices and creates nothing" name="Groom workflow slice check.refuses #169-style phase slices and creates nothing" time="0.3057" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="applies a breakdown whose every slice ships alone with value and two scenarios" name="Groom workflow slice check.applies a breakdown whose every slice ships alone with value and two scenarios" time="0.0945" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="allows a preparing slice when shipping together would fail, with the reason written" name="Groom workflow slice check.allows a preparing slice when shipping together would fail, with the reason written" time="0.1014" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="still refuses a preparing slice with no written reason" name="Groom workflow slice check.still refuses a preparing slice with no written reason" time="0.0876" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="refuses a slice missing either live scenario" name="Groom workflow slice check.refuses a slice missing either live scenario" time="0.0898" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\questions-not-issues.Tests.ps1" executed="True" result="Success" success="True" time="0.8282" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\questions-not-issues.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Questions go to Martin, never into issues" executed="True" result="Success" success="True" time="0.6824" asserts="0" description="Questions go to Martin, never into issues">
+            <results>
+              <test-case description="blocked is a hold tag in the definition, not a state" name="Questions go to Martin, never into issues.blocked is a hold tag in the definition, not a state" time="0.0508" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="the definition carries the approved wording" name="Questions go to Martin, never into issues.the definition carries the approved wording" time="0.023" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="there is no Decision issue template" name="Questions go to Martin, never into issues.there is no Decision issue template" time="0.0358" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="a blocked verdict keeps the item in needs-assessment" name="Questions go to Martin, never into issues.a blocked verdict keeps the item in needs-assessment" time="0.0563" asserts="0" success="True" result="Success" executed="True" />
+              <test-suite type="ParameterizedTest" name="Questions go to Martin, never into issues.&lt;Path&gt; raises no Decision issue" executed="True" result="Success" success="True" time="0.3532" asserts="0" description="&lt;Path&gt; raises no Decision issue">
+                <results>
+                  <test-case description=".agents/skills/nkda-backlog-item-prestart/SKILL.md raises no Decision issue" name="Questions go to Martin, never into issues..agents/skills/nkda-backlog-item-prestart/SKILL.md raises no Decision issue" time="0.0813" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/skills/nkda-backlog-item-create/SKILL.md raises no Decision issue" name="Questions go to Martin, never into issues..agents/skills/nkda-backlog-item-create/SKILL.md raises no Decision issue" time="0.0049" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/workflows/nkda-backlog-groom-workflow.js raises no Decision issue" name="Questions go to Martin, never into issues..agents/workflows/nkda-backlog-groom-workflow.js raises no Decision issue" time="0.0052" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/workflows/nkda-backlog-deliver-workflow.js raises no Decision issue" name="Questions go to Martin, never into issues..agents/workflows/nkda-backlog-deliver-workflow.js raises no Decision issue" time="0.0067" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/20-guardrails/workflow/backlog-item-workflow.md raises no Decision issue" name="Questions go to Martin, never into issues..agents/20-guardrails/workflow/backlog-item-workflow.md raises no Decision issue" time="0.1886" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/10-contracts/consent-policy.yaml raises no Decision issue" name="Questions go to Martin, never into issues..agents/10-contracts/consent-policy.yaml raises no Decision issue" time="0.0369" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".github/ISSUE_TEMPLATE/backlog-item.md raises no Decision issue" name="Questions go to Martin, never into issues..github/ISSUE_TEMPLATE/backlog-item.md raises no Decision issue" time="0.0113" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="platform/development/definition-of-workflow.md raises no Decision issue" name="Questions go to Martin, never into issues.platform/development/definition-of-workflow.md raises no Decision issue" time="0.0086" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="platform/development/definition-of-workflow.json raises no Decision issue" name="Questions go to Martin, never into issues.platform/development/definition-of-workflow.json raises no Decision issue" time="0.0098" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Test-NoPython.Tests.ps1" executed="True" result="Success" success="True" time="4.9002" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\Test-NoPython.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Test-NoPython.ps1" executed="True" result="Success" success="True" time="4.7718" asserts="0" description="Test-NoPython.ps1">
+            <results>
+              <test-case description="passes a repository with no Python" name="Test-NoPython.ps1.passes a repository with no Python" time="0.8208" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails a tracked .py file" name="Test-NoPython.ps1.fails a tracked .py file" time="0.9082" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails a PowerShell script that shells out to Python" name="Test-NoPython.ps1.fails a PowerShell script that shells out to Python" time="0.865" asserts="0" success="True" result="Success" executed="True" />
+              <test-suite type="ParameterizedTest" name="Test-NoPython.ps1.fails a workflow that runs &lt;cmd&gt;" executed="True" result="Success" success="True" time="2.088" asserts="0" description="fails a workflow that runs &lt;cmd&gt;">
+                <results>
+                  <test-case description="fails a workflow that runs python scripts/v.py" name="Test-NoPython.ps1.fails a workflow that runs python scripts/v.py" time="0.7302" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="fails a workflow that runs pip install --quiet pyyaml" name="Test-NoPython.ps1.fails a workflow that runs pip install --quiet pyyaml" time="0.6681" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="fails a workflow that runs uses: actions/setup-python@v5" name="Test-NoPython.ps1.fails a workflow that runs uses: actions/setup-python@v5" time="0.6897" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\validate-definition-of-workflow.Tests.ps1" executed="True" result="Success" success="True" time="4.4451" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\validate-definition-of-workflow.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="validate-definition-of-workflow.ps1" executed="True" result="Success" success="True" time="4.3271" asserts="0" description="validate-definition-of-workflow.ps1">
+            <results>
+              <test-case description="passes the repository definition" name="validate-definition-of-workflow.ps1.passes the repository definition" time="0.5974" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails a shift whose checks match template placeholder text" name="validate-definition-of-workflow.ps1.fails a shift whose checks match template placeholder text" time="0.6428" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="still lets a fully ticked item meet the Ready shift" name="validate-definition-of-workflow.ps1.still lets a fully ticked item meet the Ready shift" time="0.5213" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails an empty definition" name="validate-definition-of-workflow.ps1.fails an empty definition" time="0.4766" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails a definition with a null shift among valid ones" name="validate-definition-of-workflow.ps1.fails a definition with a null shift among valid ones" time="0.5617" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails a shift with no checks" name="validate-definition-of-workflow.ps1.fails a shift with no checks" time="0.5187" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="fails a shift whose from-state cannot be reached from the initial state" name="validate-definition-of-workflow.ps1.fails a shift whose from-state cannot be reached from the initial state" time="0.5326" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="exits 2 when the definition is missing" name="validate-definition-of-workflow.ps1.exits 2 when the definition is missing" time="0.4686" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+      <test-suite type="TestFixture" name="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\work-issue-types.Tests.ps1" executed="True" result="Success" success="True" time="0.2338" asserts="0" description="D:\source\repos\azure-devops-migration-platform\.claude\worktrees\228-adopt-nkda-speckit-670a9b\scripts\guardrails\tests\work-issue-types.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Work is chosen by Issue Type" executed="True" result="Success" success="True" time="0.1068" asserts="0" description="Work is chosen by Issue Type">
+            <results>
+              <test-case description="the workflow definition lists Product Backlog Item and Bug as work types, with no work label" name="Work is chosen by Issue Type.the workflow definition lists Product Backlog Item and Bug as work types, with no work label" time="0.021" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="the Backlog Item template sets the type Product Backlog Item and no backlog-item label" name="Work is chosen by Issue Type.the Backlog Item template sets the type Product Backlog Item and no backlog-item label" time="0.0154" asserts="0" success="True" result="Success" executed="True" />
+              <test-suite type="ParameterizedTest" name="Work is chosen by Issue Type.&lt;Path&gt; checks no backlog-item or decision label" executed="True" result="Success" success="True" time="0.0663" asserts="0" description="&lt;Path&gt; checks no backlog-item or decision label">
+                <results>
+                  <test-case description=".agents/workflows/nkda-backlog-groom-workflow.js checks no backlog-item or decision label" name="Work is chosen by Issue Type..agents/workflows/nkda-backlog-groom-workflow.js checks no backlog-item or decision label" time="0.0324" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/workflows/nkda-backlog-deliver-workflow.js checks no backlog-item or decision label" name="Work is chosen by Issue Type..agents/workflows/nkda-backlog-deliver-workflow.js checks no backlog-item or decision label" time="0.0061" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/10-contracts/consent-policy.yaml checks no backlog-item or decision label" name="Work is chosen by Issue Type..agents/10-contracts/consent-policy.yaml checks no backlog-item or decision label" time="0.008" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/skills/nkda-backlog-item-prestart/SKILL.md checks no backlog-item or decision label" name="Work is chosen by Issue Type..agents/skills/nkda-backlog-item-prestart/SKILL.md checks no backlog-item or decision label" time="0.0054" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description=".agents/skills/nkda-backlog-item-create/SKILL.md checks no backlog-item or decision label" name="Work is chosen by Issue Type..agents/skills/nkda-backlog-item-create/SKILL.md checks no backlog-item or decision label" time="0.0048" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="platform/development/definition-of-workflow.md checks no backlog-item or decision label" name="Work is chosen by Issue Type.platform/development/definition-of-workflow.md checks no backlog-item or decision label" time="0.005" asserts="0" success="True" result="Success" executed="True" />
+                  <test-case description="platform/development/definition-of-workflow.json checks no backlog-item or decision label" name="Work is chosen by Issue Type.platform/development/definition-of-workflow.json checks no backlog-item or decision label" time="0.0046" asserts="0" success="True" result="Success" executed="True" />
+                </results>
+              </test-suite>
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+    </results>
+  </test-suite>
+</test-results>

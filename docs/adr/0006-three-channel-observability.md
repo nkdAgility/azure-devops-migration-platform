@@ -64,7 +64,7 @@ The logical three channels (O-1 OTel, O-2 Progress, O-3 Diagnostics) are unchang
 ## Related
 
 - [docs/architecture.md](../architecture.md) — component overview
-- [.agents/30-context/domains/telemetry-model.md](../../.agents/30-context/domains/telemetry-model.md) — detailed telemetry model
-- [.agents/20-guardrails/domains/observability-requirements.md](../../.agents/20-guardrails/domains/observability-requirements.md) — O-1 through O-4 requirements
-- Driving spec: `specs/007-observability-logging/spec.md`
+- [docs/specs/agent/rules-observability.md](../specs/agent/rules-observability.md) — detailed telemetry model
+- [docs/specs/agent/rules-observability.md](../specs/agent/rules-observability.md) — O-1 through O-4 requirements
+- Driving spec: `docs/specs/agent/rules-observability.md`
 

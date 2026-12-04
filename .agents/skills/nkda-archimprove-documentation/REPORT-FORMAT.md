@@ -11,8 +11,8 @@ Use this format when reporting documentation architecture findings.
 
 Included:
 
-- `.agents/20-guardrails`
-- `.agents/30-context`
+- `docs/specs/**/rules*.md`
+- `docs/specs/**/README.md`
 - `docs`
 
 Excluded:
@@ -122,8 +122,8 @@ Include this checklist when changes are made:
 ```markdown
 - [ ] Relevant source docs were re-read.
 - [ ] Audience and authority were preserved or corrected.
-- [ ] `.agents/30-context` token surface was not expanded unnecessarily.
-- [ ] `.agents/20-guardrails` remains imperative and testable.
+- [ ] `docs/specs/**/README.md` token surface was not expanded unnecessarily.
+- [ ] `docs/specs/**/rules*.md` remains imperative and testable.
 - [ ] `/docs` remains human-facing and navigable.
 - [ ] Links and related-document sections were updated.
 - [ ] ADR impact was checked.

@@ -7,17 +7,17 @@ Use these rules when deciding where content belongs.
 When content conflicts, apply this order:
 
 1. `docs/adr/` for recorded architectural decisions.
-2. `.agents/20-guardrails` for mandatory agent constraints.
+2. `docs/specs/**/rules*.md` for mandatory agent constraints.
 3. `/docs` for human explanation, guides, references, and current design intent.
-4. `.agents/30-context` for compressed agent-facing summaries.
+4. `docs/specs/**/README.md` for compressed agent-facing summaries.
 
-If `.agents/30-context` conflicts with `/docs` or ADRs, update `.agents/30-context`.
+If `docs/specs/**/README.md` conflicts with `/docs` or ADRs, update `docs/specs/**/README.md`.
 
-If implementation conflicts with `.agents/20-guardrails`, the implementation is wrong unless the guardrail is deliberately amended.
+If implementation conflicts with `docs/specs/**/rules*.md`, the implementation is wrong unless the guardrail is deliberately amended.
 
-## Put Content in `.agents/20-guardrails` When
+## Put Content in `docs/specs/**/rules*.md` When
 
-Use `.agents/20-guardrails` when violation would make the implementation unacceptable.
+Use `docs/specs/**/rules*.md` when violation would make the implementation unacceptable.
 
 Content belongs here when it can be written as:
 
@@ -36,9 +36,9 @@ Examples:
 
 Guardrails should be short, imperative, and testable.
 
-## Put Content in `.agents/30-context` When
+## Put Content in `docs/specs/**/README.md` When
 
-Use `.agents/30-context` when an agent needs compact background to reason correctly.
+Use `docs/specs/**/README.md` when an agent needs compact background to reason correctly.
 
 Content belongs here when it answers:
 
@@ -86,8 +86,8 @@ Content belongs here when it records:
 
 Primary folders:
 
-- `.agents/20-guardrails`
-- `.agents/30-context`
+- `docs/specs/**/rules*.md`
+- `docs/specs/**/README.md`
 
 Needs:
 

@@ -39,8 +39,8 @@ When no path is given, default to the solution root and scan all `tests/` projec
 
 Before executing, read:
 
-- `.agents/20-guardrails/workflow/testing-rules.md` — Test priority hierarchy and anti-patterns
-- `.agents/20-guardrails/core/coding-standards.md` — Testability rules (category 6)
+- `docs/specs/platform/rules-testing.md` — Test priority hierarchy and anti-patterns
+- `docs/specs/platform/rules.md` — Testability rules (category 6)
 
 ---
 

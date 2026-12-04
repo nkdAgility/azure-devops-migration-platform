@@ -115,3 +115,62 @@ skills) changes only once Martin approves its exact wording.
   205, 209, 210, 211, 214, 216, 217, 218 and 219 moved to `blocked` with their assessment comments.
   Decision #221 (what TFS "export comments" means: System.History mapping or an exemption) was
   raised for #217.
+
+## 2026-11-17
+
+- Martin set every open issue's GitHub Status to Backlog, except the ones being worked on ("mark all
+  of my item as backlog, except for the ones we are currently working on"): 76 set; #169 (PR #222)
+  and #175 (branch) left. CONTROL-ADMT was asked to do the same ("And tell CONTROL-ADMT to do the
+  same").
+- **Decision:** work kinds become custom GitHub Issue Types in the nkdAgility organisation,
+  "Backlog Item" and "Decision" ("Custom types: Backlog Item and Decision"), replacing the
+  `backlog-item` and `decision` labels. The rule wording, the workflow definition change and the
+  plugin's choose-by-type storage still need Martin's approval of the exact wording.
+- Martin created the types: "Product Backlog Item" and "Decision" ("done, types created (Product
+  Backlog Item)"). The repo now offers Bug, Product Backlog Item and Decision; Task and Feature are
+  no longer offered.
+- **Decision:** Martin approved the Issue Type wording ("Approved"): a Product Backlog Item is an
+  issue whose Issue Type is Product Backlog Item; a Decision is an issue whose Issue Type is
+  Decision, holding no state; the workflow storage chooses work by Issue Type; every label check
+  becomes a type check; the `backlog-item` and `decision` labels go once every open issue is typed.
+  **Bugs flow the same way** as Product Backlog Items ("Bugs flow the same way"). CONTROL-ADMT was
+  told to do the same ("and tell CONTROL-ADMT to do the same").
+- Built: plugin bf6f9cf (storage.workTypes, Control: CONTROL-ADMP) and this repo 52305fe8 (the
+  definition, templates, skills, workflows and consent-policy choose by Issue Type). All 78 open
+  issues typed (62 Product Backlog Item, 16 Decision) and their backlog-item / decision labels
+  removed. The labels themselves still exist on closed issues.
+
+## 2026-11-18
+
+- **Martin:** "Decisiuons hosuld NEVER be issues". CONTROL-ADMP had put the 16 open Decisions into
+  the backlog by setting every open issue's Status to Backlog ("You fukcing chose to put them in
+  theere"). GitHub's API cannot clear an issue's Status (setIssueStatus needs a status id), so they
+  are still set. Where Decisions go instead is not yet decided.
+- **Martin:** "The only think that goes in the fukcing backlog are fukcing wsork that needs done."
+  The 16 Decision issues were 15 open questions Claude had raised for him and #192 (ruled; in
+  ADR-0035). Martin: "Yes, delete them". Deleted.
+- **Decision:** Martin approved ("sure go for it") the wording: "The backlog holds only work that
+  needs to be done. When an item can't go ahead without Martin's answer, the session asks him in
+  chat and tags the item `blocked`, keeping its state. His answer is recorded in the repo: an ADR
+  when it is architectural, otherwise the notes file. The tag is then removed and the item is
+  assessed again." `blocked` stays a hold tag (Martin: "Why would you remove a blocked tag?"); the
+  blocked state, its Blocked and Unblocked gates, Decision issues and their template go.
+
+## 2026-12-03
+
+- **Decision:** in the product spec (`docs/specs/`), modules are not a system of their own: their
+  rules go under the agent system. Martin: "module go under agent".
+- **Decision:** Martin took these product choices ("Yes, all four"): lease expiry and reclaim is
+  built (backlog item); azd, Container Apps, KEDA and Key Vault become one "Hosted deployment"
+  backlog item, entitlements left out; a durable job store folds into that item; export writes
+  `manifest.json` (schema version, tool version, created time, modules) and import checks the
+  version.
+
+## 2026-12-04
+
+- **Decision:** Martin accepted four rulings ("accept all four"): the `/progress` and `/diagnostics`
+  follow streams are removed (`/stream` is the one live stream), and the job read seam lists them
+  until then; live-test cleanup deletes work items without purging the recycle bin, until a live
+  run proves the purge works; on TFS, comments are the History entries of each revision, exported
+  as comments; behaviour keyed on the environment name (`IsDevelopment()`) is allowed only in a
+  host's startup code, for local-development conveniences.

@@ -34,4 +34,4 @@ Migration execution is performed exclusively by the Migration Agent and TFS Migr
 ## Related
 
 - [docs/control-plane.md](../control-plane.md) — Control Plane responsibilities
-- [.agents/20-guardrails/domains/control-plane-rules.md](../../.agents/20-guardrails/domains/control-plane-rules.md) — enforced constraints
+- [docs/specs/control-plane/rules.md](../specs/control-plane/rules.md) — enforced constraints

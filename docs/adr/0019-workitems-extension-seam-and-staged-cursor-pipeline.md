@@ -115,14 +115,14 @@ remains the sole `IModuleExtension` for WorkItems.
 
 ## Enforced By
 
-- `.agents/10-contracts/specs/execution-contract.md`
-- `.agents/20-guardrails/core/capability-ethos-rules.md` — Extension Seam Ethos section
-- `.agents/20-guardrails/core/architecture-boundaries.md`
-- `.agents/20-guardrails/workflow/test-first-workflow.md`
+- `docs/specs/agent/contracts.md`
+- `docs/specs/seams.md` — Extension Seam Ethos section
+- `docs/specs/architecture.md`
+- `.specify/memory/constitution.md` (R-CON-007)
 
 ## Related
 
 - [ADR-0003](0003-cursor-based-checkpointing.md) — cursor format this ADR preserves
 - [ADR-0012](0012-imodule-five-phase-contract.md)
 - [ADR-0017](0017-capability-seam-ethos-and-tdd-architecture-governance.md)
-- [specs/039-team-board-settings/spec-addendum-workitems-module-refactor.md](../../specs/039-team-board-settings/spec-addendum-workitems-module-refactor.md)
+- [docs/specs/agent/behaviour-workitems.md](../specs/agent/behaviour-workitems.md)
