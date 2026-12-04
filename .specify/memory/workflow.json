@@ -1,4 +1,5 @@
 {
+  "sharedCommit": "b517d79b97cc7fe12816ca56366281905baba913",
   "docsRoot": "docs/specs",
   "$comment": "ADMP's Definition of Workflow settings, copied from the nkda-speckit engineering template. WIP limits and stuckAfterMinutes are placeholders until Martin sets them.",
   "validatingBeforeMerge": false,
@@ -220,6 +221,10 @@
       "name": "Specified",
       "checks": [
         {
+          "type": "specAgreed",
+          "source": "wkr",
+          "message": "the operator has not approved the spec: no 'Spec agreed:' line with his words (spec-agreed.ps1, or automatic approval where autoApprove covers the type)"
+        },        {
           "type": "slice",
           "name": "Vertical slice",
           "message": "a step in 'Vertical slice' is not a vertical slice: <step>: <the layer missing or empty>. Every step says where a user sees or uses the result (Shows:) and names each of the repo's layers (sliceLayers, if it sets them) or 'not needed: <reason>'."
@@ -325,8 +330,8 @@
         },
         {
           "type": "noOpen",
-          "name": "Decisions for Martin",
-          "message": "'Decisions for Martin' still holds open questions"
+          "name": "Decisions for the operator",
+          "message": "'Decisions for the operator' still holds open questions"
         },
         {
           "type": "noOpenQuestions",

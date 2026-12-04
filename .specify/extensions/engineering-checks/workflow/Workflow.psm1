@@ -3,6 +3,7 @@
 Set-StrictMode -Version Latest
 
 $script:MoveMarker = 'nkda-move'
+$script:StoreRoot = $null  # set by Get-WorkflowConfig; unset, board state is read from the current folder's checkout
 
 # ---------------------------------------------------------------- configuration
 
@@ -36,9 +37,21 @@ function Get-WorkflowConfigProblem($Config) {
         foreach ($e in @($Config.operatorOnly)) {
             if (-not ($e -is [hashtable]) -or -not "$($e['name'])") { "an operatorOnly entry has no name" }
             elseif (-not @($e['match'] | Where-Object { "$_" }).Count) { "the operatorOnly entry '$($e['name'])' has no match" }
+            # allowWhenApproved (optional, true or false): a `specify workflow resume` it matches is allowed once board
+            # state holds the approval for the gate the run is paused at.
+            elseif ($e.ContainsKey('allowWhenApproved') -and $e['allowWhenApproved'] -isnot [bool]) { "the operatorOnly entry '$($e['name'])' has an allowWhenApproved that is not true or false" }
         }
     }
+    # buildCommands (optional): the repo's own build, test and end-to-end commands the guard treats as a build run,
+    # each a regular expression, as a list of strings. Default: none.
+    if ($Config -is [hashtable] -and $Config.ContainsKey('buildCommands')) {
+        $bc = $Config['buildCommands']
+        if ($null -eq $bc -or $bc -is [string] -or -not ($bc -is [System.Collections.IEnumerable])) { 'buildCommands is not a list of strings' }
+        else { foreach ($b in @($bc)) { if ($b -isnot [string] -or -not $b.Trim()) { 'buildCommands has an entry that is not a non-empty string' } } }
+    }
 }
+# The repo's own build-command patterns (buildCommands in its workflow.json); none by default.
+function Get-BuildCommands($Config) { if ($Config -is [hashtable] -and $Config.ContainsKey('buildCommands') -and $Config['buildCommands']) { @($Config['buildCommands'] | Where-Object { $_ -is [string] -and $_.Trim() }) } else { @() } }
 # The operatorOnly entry a command matches (case-insensitive wildcards, on the whole command or any part of a chain), or $null.
 function Get-OperatorOnlyMatch($Config, [string]$Command) {
     if (-not ($Config -is [hashtable]) -or -not $Config.ContainsKey('operatorOnly') -or -not "$Command".Trim()) { return $null }
@@ -56,12 +69,7 @@ function Test-IsFinished($Config, [string]$State) { $d = $Config.states | Where-
 # The position of a state in an order, whatever the case of its name (a board's "building" is the order's "Building"); -1 if absent.
 function Get-StateIndex($Order, [string]$State) { $o = @($Order); for ($k = 0; $k -lt $o.Count; $k++) { if ("$($o[$k])" -ieq $State) { return $k } }; -1 }
 
-function Test-IsParent($Item) { $Item.type -in 'Package', 'Work package' -or ($Item.ContainsKey('children') -and @($Item.children).Count -gt 0) }
-
-# A work package that groups several options: by default ("children") each option writes its own pre-build spec
-# while the parent waits for them. With "groupedWorkPackage": "one-spec" the parent carries one pre-build spec, a
-# section per option, and flows through the main order itself; its options do not move on their own, they follow it.
-function Test-OneSpec($Config) { $Config.ContainsKey('groupedWorkPackage') -and "$($Config.groupedWorkPackage)" -eq 'one-spec' }
+function Test-IsParent($Item) { $Item.ContainsKey('children') -and @($Item.children).Count -gt 0 }
 
 function Get-ItemOrder($Config, $Item) {
     # An item of a parent waits in Approved, then goes straight to Building with its WP (the parent's one spec covers it):
@@ -421,7 +429,7 @@ function Get-ItemEvidence {
 }
 
 function Get-FrontMatter([string]$Text) {
-    # The WKR file's front matter: the first block between a line "---" and the next line "---", as a map of
+    # The item record's front matter: the first block between a line "---" and the next line "---", as a map of
     # field -> value (scalars) or field -> list (a field followed by "- item" lines). $null when there is no closed block.
     $lines = $Text -replace "`r`n", "`n" -split "`n"
     $open = [array]::IndexOf(@($lines | ForEach-Object { $_.Trim() }), '---')
@@ -436,27 +444,46 @@ function Get-FrontMatter([string]$Text) {
     $null
 }
 
-function Get-OutcomeProblem([string]$Text, $Id, [string]$Head) {
-    # Why the outcome evidence does not stand for this item now, or $null when it does. Every attempt leaves a
-    # marker: "Automated outcome checks (all passed) for #<id> at <sha> attempt <a>:" or
-    # "Outcome checks failed for #<id> at <sha> attempt <a>: <why>". The last marker for this item must be a pass
-    # at the current commit; a pass for another item, an older commit, or one followed by a failed attempt does not count.
-    # Each attempt is also opened with "Outcome checks started for ...": the pass must close the latest started
-    # attempt, so an attempt that stopped before its result (incomplete) outranks an earlier pass.
-    $marks = @([regex]::Matches($Text, '(?m)^(?<kind>Automated outcome checks \(all passed\)|Outcome checks failed|Outcome checks started) for #(?<id>\d+) at (?<sha>[0-9a-f]{40}) attempt (?<att>[0-9a-f]+):') |
-        Where-Object { $_.Groups['id'].Value -eq "$Id" })
-    if (-not $marks) { return "no outcome check result for #$Id" }
-    $pass = 'Automated outcome checks (all passed)'
-    $last = $marks | Where-Object { $_.Groups['kind'].Value -ne 'Outcome checks started' } | Select-Object -Last 1
-    $lastStart = $marks | Where-Object { $_.Groups['kind'].Value -eq 'Outcome checks started' } | Select-Object -Last 1
-    if (-not $last) { return "the last outcome check attempt for #$Id did not finish" }
-    if ($last.Groups['kind'].Value -ne $pass) { return "the last outcome check attempt for #$Id failed" }
-    if (-not $lastStart) { return "the outcome check pass for #$Id has no recorded start: it is not proof of an attempt" }
-    if ($lastStart.Groups['att'].Value -ne $last.Groups['att'].Value) {
-        return "the latest outcome check attempt for #$Id ($($lastStart.Groups['att'].Value)) did not finish with a pass"
-    }
-    if ($last.Groups['sha'].Value -ne $Head) { return "the outcome checks passed at $($last.Groups['sha'].Value), not the current commit $Head" }
-    $null
+# A worker chat's prefix: the type of the item the worker was created for (the operator, 2026-12-04).
+function Get-WorkerPrefix([string]$Type) {
+    switch ("$Type") { 'Bug' { 'BUG' } 'Product Backlog Item' { 'PBI' } 'Feedback' { 'FBK' } default { 'WKR' } }
+}
+
+# The route each item type is run down. A run on another route does work the item's gates later refuse.
+function Get-RouteMismatch([string]$Route, [string]$Type) {
+    $routes = @{ 'Bug' = 'bugfix'; 'Product Backlog Item' = 'speckit'; 'Feedback' = 'assess' }
+    if (-not $routes.ContainsKey("$Type")) { return $null }
+    $want = $routes["$Type"]
+    if ($Route -ieq $want) { return $null }
+    "a $Type is run down the $want route, not $Route. Start the $want workflow for it instead."
+}
+
+# The open pull requests of another branch that are for this item (their description links it, or their branch is the
+# item's topic/<id>-...): one item has one PR. A work package's own PR (topic/<id>-wp<n>-...) is the item's too.
+function Get-OtherItemPrs([object[]]$Pulls, $Id, [string]$Head) {
+    @($Pulls | Where-Object {
+        $_ -and "$($_.head.ref)" -ne $Head -and "$($_.head.ref)" -notmatch "^topic/$Id-wp\d+-" -and
+        ("$($_.head.ref)" -match "^topic/$Id(-|$)" -or "$($_.body)" -match "(?i)\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)\s*:?\s+#$Id\b")
+    })
+}
+
+# Open items whose titles share most of a new title's key words: a likely duplicate (the operator: duplicates are never
+# tolerated). Key words are those of three letters or more that are not common words.
+function Get-TitleWords([string]$Title) {
+    $stop = 'the', 'and', 'for', 'not', 'are', 'but', 'with', 'from', 'that', 'this', 'into', 'when', 'its', 'has', 'have', 'was', 'were', 'any', 'all', 'one', 'can', 'out', 'new', 'item', 'items'
+    @([regex]::Matches("$Title".ToLowerInvariant(), '[a-z0-9]{3,}') | ForEach-Object { $_.Value } | Where-Object { $_ -notin $stop } | Select-Object -Unique)
+}
+function Get-DuplicateCandidates([object[]]$Items, [string]$Title, [double]$Threshold = 0.6) {
+    $mine = Get-TitleWords $Title
+    if (-not $mine.Count) { return @() }
+    @(foreach ($i in $Items) {
+        if (-not $i) { continue }
+        $theirs = Get-TitleWords "$($i.title)"
+        if (-not $theirs.Count) { continue }
+        $shared = @($mine | Where-Object { $_ -in $theirs }).Count
+        # Shared words over the shorter title's words, so a short title inside a longer one still matches.
+        if ($shared -ge 2 -and $shared / [Math]::Min($mine.Count, $theirs.Count) -ge $Threshold) { $i }
+    })
 }
 
 function Get-TopicBranch([string]$Root = '.', $Id) {
@@ -470,7 +497,7 @@ function Get-TopicBranch([string]$Root = '.', $Id) {
 }
 
 function Get-SpecAgreed([string]$Text) {
-    # Martin's words on the last "Spec agreed:" line, or $null when there are fewer than three characters. Words he
+    # The operator's words on the last "Spec agreed:" line, or $null when there are fewer than three characters. Words he
     # chose by clicking an offered answer count as his.
     $m = [regex]::Matches($Text, '(?m)^Spec agreed:[ \t]*(.*)$') | Select-Object -Last 1
     if (-not $m) { return $null }
@@ -523,37 +550,120 @@ function Resolve-SpecPath([string]$Root = '.', [string]$Path) {
     $null
 }
 
-function Get-SpecApprovalProblem([string]$Text, [string]$Root = '.') {
-    # Why Martin's spec approval does not stand for the spec as it is now, or $null when it does. The approval is
-    # the last "Spec agreed:" line; spec-agreed.ps1 binds it with a "Spec version: <path> sha256 <hash>" line after it.
-    # A spec changed since, or an approval never bound, needs Martin's approval again: he approves only what he saw.
-    if (-not (Get-SpecAgreed $Text)) { return "no 'Spec agreed:' line with Martin's own words" }
+function Get-CurrentItemId([string]$Root = '.') {
+    $cur = Join-Path $Root '.specify/items/current.json'
+    if (Test-Path $cur) { (Get-Content $cur -Raw | ConvertFrom-Json).number } else { $null }
+}
+
+# The item's spec record in board state (never on the item record, which in "artifacts" mode is published to the
+# issue): { approval = approvals.Spec { words, at, path, sha256, fixes, recordWaivers }; presented = { path, sha256, at } }.
+# $null when board state holds neither for the item; the legacy record lines are read only then.
+function Get-StoredSpec([string]$Root = '.', $Id) {
+    $old = Get-Variable -Scope Script -Name StoreRoot -ValueOnly -ErrorAction SilentlyContinue
+    if ($null -eq $Id -or "$Id" -eq '') { $Id = Get-CurrentItemId $Root }
+    if ($null -eq $Id -or "$Id" -eq '') { return $null }
+    $script:StoreRoot = $Root
+    try { $s = Read-BoardState } finally { $script:StoreRoot = $old }
+    $k = "$Id"
+    if (-not $s.ContainsKey($k)) { return $null }
+    $r = $s[$k]
+    $a = if ($r['approvals'] -and $r['approvals'].ContainsKey('Spec')) { $r['approvals']['Spec'] } else { $null }
+    $p = $r['specPresented']
+    if (-not $a -and -not $p) { return $null }
+    @{ approval = $a; presented = $p }
+}
+function Update-StoredSpec([string]$Root = '.', $Id, [scriptblock]$Change) {
+    $old = Get-Variable -Scope Script -Name StoreRoot -ValueOnly -ErrorAction SilentlyContinue; $script:StoreRoot = $Root
+    try { $s = Read-BoardState; $r = Get-ItemRecord $s $Id; & $Change $r; Write-BoardState $s } finally { $script:StoreRoot = $old }
+}
+function Set-StoredSpecPresented([string]$Root = '.', $Id, [string]$Path, [string]$Hash) {
+    Update-StoredSpec $Root $Id { param($r) $r['specPresented'] = @{ path = $Path; sha256 = $Hash; at = (Get-Date).ToUniversalTime().ToString('o') } }.GetNewClosure()
+}
+function Set-StoredSpecApproval([string]$Root = '.', $Id, [string]$Words, [string]$Path, [string]$Hash, [object[]]$Fixes = @(), [string[]]$RecordWaivers = @()) {
+    Update-StoredSpec $Root $Id {
+        param($r)
+        if (-not $r['approvals']) { $r['approvals'] = @{} }
+        $r['approvals']['Spec'] = @{ words = $Words; at = (Get-Date).ToUniversalTime().ToString('o'); path = $Path; sha256 = $Hash; fixes = @($Fixes); recordWaivers = @($RecordWaivers) }
+    }.GetNewClosure()
+}
+function Add-StoredSpecFix([string]$Root = '.', $Id, [string]$Path, [string]$From, [string]$To, [string]$Reason) {
+    Update-StoredSpec $Root $Id {
+        param($r)
+        $a = $r['approvals']['Spec']
+        $a['fixes'] = @(@($a['fixes'] | Where-Object { $_ }) + @(@{ path = $Path; from = $From; to = $To; reason = $Reason; at = (Get-Date).ToUniversalTime().ToString('o') }))
+    }.GetNewClosure()
+}
+
+# The operator's spec approval as it stands: from board state, or (only when board state holds no spec record for the item)
+# from the legacy record lines, so items already in flight are not stranded. $null when there is none.
+# @{ source = 'board'|'legacy'; words; path; sha256; accepted (the approved hash and each recorded small fix's);
+#    presented (the hash last presented, or $null); recordWaivers (board only) }
+function Get-SpecApproval([string]$Text, [string]$Root = '.', $Id) {
+    $st = Get-StoredSpec $Root $Id
+    if ($st) {
+        $a = $st.approval
+        if (-not $a) { return $null }
+        $acc = [Collections.Generic.List[string]]::new(); $acc.Add("$($a['sha256'])")
+        foreach ($fx in @($a['fixes'] | Where-Object { $_ })) { if ($acc.Contains("$($fx['from'])")) { $acc.Add("$($fx['to'])") } }
+        # A presentation after the approval needs a new approval, unless it shows a version the approval covers.
+        $pres = $st.presented
+        # Compared as times: board state reads its timestamps back as dates, and as text they keep only whole seconds.
+        $later = $pres -and $pres['at'] -and (-not $a['at'] -or ([datetime]$pres['at']).ToUniversalTime() -gt ([datetime]$a['at']).ToUniversalTime())
+        return @{ source = 'board'; words = "$($a['words'])"; path = "$($a['path'])"; sha256 = "$($a['sha256'])"; accepted = $acc
+                  presented = $(if ($later) { "$($pres['sha256'])" } else { $null }); recordWaivers = @($a['recordWaivers'] | Where-Object { $_ }) }
+    }
+    $words = Get-SpecAgreed $Text
+    if (-not $words) { return $null }
+    $agreed = [regex]::Matches($Text, '(?m)^Spec agreed:') | Select-Object -Last 1
+    $ver = [regex]::Matches($Text, '(?m)^Spec version:[ \t]*(?<p>\S+)[ \t]+sha256[ \t]+(?<h>[0-9a-f]{64})[ \t]*$') | Where-Object { $_.Index -gt $agreed.Index } | Select-Object -First 1
+    @{ source = 'legacy'; words = $words; path = $(if ($ver) { $ver.Groups['p'].Value } else { $null }); sha256 = $(if ($ver) { $ver.Groups['h'].Value } else { $null }) }
+}
+
+function Get-SpecApprovalProblem([string]$Text, [string]$Root = '.', $Id) {
+    # Why the operator's spec approval does not stand for the spec as it is now, or $null when it does. The approval is
+    # kept in board state (approvals.Spec, recorded by spec-agreed.ps1 with his words and bound to the version he was
+    # shown). Only when board state holds no spec record for the item are the legacy record lines read ("Spec agreed:",
+    # "Spec version:", "Spec presented:", "Spec fix:"), so items already in flight are not stranded.
+    # A spec changed since, or an approval never bound, needs the operator's approval again: he approves only what he saw.
+    $st = Get-StoredSpec $Root $Id
+    if ($st) {
+        $a = Get-SpecApproval $Text $Root $Id
+        if (-not $a -or "$($a.words)".Trim().Length -lt 3) { return "no Spec approval with the operator's own words in board state (spec-agreed.ps1 -Words records it)" }
+        if (-not $a.sha256 -or -not $a.path) { return "the operator's approval is not bound to a spec version (spec-agreed.ps1 records it)" }
+        if ($a.presented -and -not $a.accepted.Contains($a.presented)) { return "the operator has not approved the version last presented to him" }
+        $file = Resolve-SpecPath $Root $a.path
+        if (-not $file -and $st.presented) { $file = Resolve-SpecPath $Root "$($st.presented['path'])" }
+        if (-not $file) { return "the approved spec $($a.path) is missing" }
+        if (-not ($a.accepted | Where-Object { Test-TextHash $file $_ })) { return "the spec changed after the operator approved it; record a small fix with spec-fix.ps1, or get his approval again" }
+        return $null
+    }
+    if (-not (Get-SpecAgreed $Text)) { return "no 'Spec agreed:' line with the operator's own words" }
     $agreed = [regex]::Matches($Text, '(?m)^Spec agreed:') | Select-Object -Last 1
     $ver = [regex]::Matches($Text, '(?m)^Spec version:[ \t]*(?<p>\S+)[ \t]+sha256[ \t]+(?<h>[0-9a-f]{64})[ \t]*$') | Select-Object -Last 1
-    if (-not $ver -or $ver.Index -lt $agreed.Index) { return "Martin's approval is not bound to a spec version (spec-agreed.ps1 records it)" }
+    if (-not $ver -or $ver.Index -lt $agreed.Index) { return "the operator's approval is not bound to a spec version (spec-agreed.ps1 records it)" }
     # The approval is bound to exactly the latest version presented to him. A presentation after his approval of the
     # same text (the file only moved, say) does not need his approval again.
     $presented = @([regex]::Matches($Text, '(?m)^Spec presented:[ \t]*(?<p>\S+)[ \t]+sha256[ \t]+(?<h>[0-9a-f]{64})[ \t]*$'))
-    if (-not $presented) { return "no 'Spec presented:' line: the spec was never presented to Martin" }
+    if (-not $presented) { return "no 'Spec presented:' line: the spec was never presented to the operator" }
     $shown = $presented[-1]
     $bound = [regex]::Matches($Text, '(?m)^Spec version:[ \t]*(?<p>\S+)[ \t]+sha256[ \t]+(?<h>[0-9a-f]{64})[ \t]*$') | Where-Object { $_.Index -gt $agreed.Index } | Select-Object -First 1
     $before = $presented | Where-Object { $_.Index -lt $agreed.Index } | Select-Object -Last 1
-    if ($before -and $bound.Groups['h'].Value -ne $before.Groups['h'].Value -and $shown.Groups['h'].Value -ne $bound.Groups['h'].Value) { return "the approval is bound to a version other than the one presented to Martin" }
-    if (-not $before -and $shown.Groups['h'].Value -ne $bound.Groups['h'].Value) { return "the approval is bound to a version other than the one presented to Martin" }
+    if ($before -and $bound.Groups['h'].Value -ne $before.Groups['h'].Value -and $shown.Groups['h'].Value -ne $bound.Groups['h'].Value) { return "the approval is bound to a version other than the one presented to the operator" }
+    if (-not $before -and $shown.Groups['h'].Value -ne $bound.Groups['h'].Value) { return "the approval is bound to a version other than the one presented to the operator" }
     # Small fixes made after his approval (his own answers written in, typing mistakes) keep it, when each is recorded
     # by spec-fix.ps1 as "Spec fix: <path> sha256 <old> -> <new>: <what was fixed>", starting from the approved version.
     $accepted = [Collections.Generic.List[string]]::new(); $accepted.Add($bound.Groups['h'].Value)
     $lastFix = $null
     foreach ($fx in [regex]::Matches($Text, '(?m)^Spec fix:[ \t]*\S+[ \t]+sha256[ \t]+(?<o>[0-9a-f]{64})[ \t]*->[ \t]*(?<n>[0-9a-f]{64}):') | Where-Object { $_.Index -gt $agreed.Index }) {
-        if (-not $accepted.Contains($fx.Groups['o'].Value)) { return "a 'Spec fix:' starts from a version Martin did not approve" }
+        if (-not $accepted.Contains($fx.Groups['o'].Value)) { return "a 'Spec fix:' starts from a version the operator did not approve" }
         $accepted.Add($fx.Groups['n'].Value); $lastFix = $fx
     }
     # A version presented after his approval needs it, unless a small fix recorded later replaced that version.
-    if ($shown.Index -gt $agreed.Index -and -not $accepted.Contains($shown.Groups['h'].Value) -and -not ($lastFix -and $lastFix.Index -gt $shown.Index)) { return "Martin has not approved the version last presented to him" }
+    if ($shown.Index -gt $agreed.Index -and -not $accepted.Contains($shown.Groups['h'].Value) -and -not ($lastFix -and $lastFix.Index -gt $shown.Index)) { return "the operator has not approved the version last presented to him" }
     $file = Resolve-SpecPath $Root $ver.Groups['p'].Value
     if (-not $file) { $file = Resolve-SpecPath $Root $shown.Groups['p'].Value }
     if (-not $file) { return "the approved spec $($ver.Groups['p'].Value) is missing" }
-    if (-not ($accepted | Where-Object { Test-TextHash $file $_ })) { return "the spec changed after Martin approved it; record a small fix with spec-fix.ps1, or get his approval again" }
+    if (-not ($accepted | Where-Object { Test-TextHash $file $_ })) { return "the spec changed after the operator approved it; record a small fix with spec-fix.ps1, or get his approval again" }
     $null
 }
 
@@ -571,6 +681,13 @@ function Resolve-SkillsFolder([string]$Path) {
     # A skills folder may be a link (the Hub's .claude/skills points at platform/capabilities/skills). Its target is
     # resolved against the link's own folder, not the current directory, so files under it can be read.
     $i = Get-Item $Path -Force -ErrorAction SilentlyContinue
+    # A real link is followed first. Git on Windows can create a file-type link to a folder (in a worktree, say): it
+    # looks like an empty file and cannot be read, but its target is the folder.
+    if ($i -and $i.LinkType -and $i.Target) {
+        $t = "$(@($i.Target)[0])"
+        $abs = if ([IO.Path]::IsPathRooted($t)) { $t } else { [IO.Path]::GetFullPath((Join-Path (Split-Path $Path -Parent) $t)) }
+        if (Test-Path $abs -PathType Container) { return $abs }
+    }
     # Where git checks out symlinks as plain files (core.symlinks false), the link is a small file holding its target
     # path: that path is the folder (ADMP's .claude/skills holds "../.agents/skills").
     if ($i -is [IO.FileInfo] -and $i.Length -lt 512) {
@@ -594,6 +711,42 @@ function Get-SkillCopies([string]$Target, [string]$Extension, [string]$Name) {
     $found += @(Get-ChildItem $Target -Directory -Force -Filter '.*' -ErrorAction SilentlyContinue |
         ForEach-Object { Join-Path (Resolve-SkillsFolder (Join-Path $_.FullName 'skills')) "$Name/SKILL.md" })
     @($found | Where-Object { (Test-Path $_) -and -not (((Get-Content $_ -Raw) -replace "`r`n", "`n") -match '^\.\./') })
+}
+
+# The files nkda-speckit syncs into a repo: its extensions as copied, and the skills generated from their commands.
+# Only the nkda-speckit sync changes them; a change made in the repo is lost at the next sync, or drifts from it.
+function Test-IsSyncedPath([string]$Rel) {
+    $r = $Rel.Replace('\', '/').TrimStart('/')
+    $r -match '^\.specify/extensions/' -or $r -match '(^|/)speckit-(engineering-checks|common)-[^/]+/'
+}
+
+# Why a commit's change to synced files is not the nkda-speckit sync, or $null when it is: every synced file it
+# changes must be exactly nkda-speckit's copy at the sharedCommit the commit records (as sync-to-repo.ps1 writes it).
+function Get-SyncedChangeRefusal([string]$Dir, [string]$Commit, [string]$Source) {
+    $files = @(git -C $Dir diff-tree --no-commit-id --name-only -r --root $Commit | Where-Object { Test-IsSyncedPath $_ })
+    if (-not $files) { return $null }
+    $short = $Commit.Substring(0, [Math]::Min(8, $Commit.Length))
+    $why = "commit $short changes $($files[0]), a file nkda-speckit syncs; only the nkda-speckit sync changes it"
+    $cfgText = git -C $Dir show "$($Commit):.specify/memory/workflow.json" 2>$null
+    $shared = if ($LASTEXITCODE -eq 0 -and "$cfgText" -match '"sharedCommit"\s*:\s*"([0-9a-f]{7,40})"') { $Matches[1] } else { $null }
+    if (-not $shared -or -not $Source -or -not (Test-Path $Source)) { return "$why (and it records no sharedCommit, or nkda-speckit's checkout is not found, to check it against)." }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "nkda-sync-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    try {
+        foreach ($f in $files) {
+            $mine = git -C $Dir show "$($Commit):$f" 2>$null; $present = $LASTEXITCODE -eq 0
+            $mine = (@($mine) -join "`n").TrimEnd("`n")
+            if ($f -match '^\.specify/extensions/(?<rel>.+)$' -and $f -notmatch '/\.specify-dev/') {
+                $want = git -C $Source show "$($shared):extensions/$($Matches['rel'])" 2>$null; $exists = $LASTEXITCODE -eq 0
+            } elseif ($f -match '(^|/)speckit-(?<ext>engineering-checks|common)-(?<name>[^/]+)/SKILL\.md$') {
+                $cmdText = git -C $Source show "$($shared):extensions/$($Matches['ext'])/commands/$($Matches['name']).md" 2>$null; $exists = $LASTEXITCODE -eq 0
+                if ($exists) { $cf = Join-Path $tmp "$($Matches['name']).md"; Set-Content $cf (@($cmdText) -join "`n") -NoNewline -Encoding utf8; $want = Get-SkillText $Matches['ext'] $cf }
+            } else { $exists = $false; $want = $null }
+            $want = (@($want) -join "`n").TrimEnd("`n")
+            if ($present -ne $exists -or ($present -and $mine -cne $want)) { return "$why, and $f is not nkda-speckit's copy at $($shared.Substring(0, 7))." }
+        }
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    $null
 }
 
 function Get-SharedDriftAt([string]$Source, [string]$Target, [string]$Commit) {
@@ -650,9 +803,11 @@ function Get-Section([string]$Text, [string]$Name) {
 }
 
 # The workflow's own records (each move, which worker owns an item, restarts) are kept in the main checkout's
-# .specify/manager/board-state.json, never on the issue: the item being in its state is the record Martin sees.
+# .specify/manager/board-state.json, never on the issue: the item being in its state is the record the operator sees.
 function Get-BoardStatePath {
-    $root = if ($script:StoreRoot) { $script:StoreRoot } else { '.' }
+    # Read safely: a script that never set it (record-approval.ps1, say) gets the current folder.
+    $sr = Get-Variable -Scope Script -Name StoreRoot -ValueOnly -ErrorAction Ignore
+    $root = if ($sr) { $sr } else { '.' }
     $common = git -C $root rev-parse --git-common-dir 2>$null
     $main = $root
     if ($LASTEXITCODE -eq 0 -and $common) {
@@ -669,6 +824,20 @@ function Get-ItemRecord($State, $Id) { $k = "$Id"; if (-not $State.ContainsKey($
 function Add-StoredMove($Id, $Record) { $s = Read-BoardState; $r = Get-ItemRecord $s $Id; $r.moves = @(@($r.moves) + @($Record)); Write-BoardState $s }
 function Get-StoredWkr($Id) { $s = Read-BoardState; $k = "$Id"; if ($s.ContainsKey($k)) { $s[$k].wkr } else { $null } }
 function Set-StoredWkr($Id, [string]$Wkr) { $s = Read-BoardState; (Get-ItemRecord $s $Id).wkr = $Wkr; Write-BoardState $s }
+function Get-StoredApproval($Id, [string]$Name) { $s = Read-BoardState; $k = "$Id"; if ($s.ContainsKey($k) -and $s[$k]['approvals'] -and $s[$k]['approvals'].ContainsKey($Name)) { $s[$k]['approvals'][$Name] } else { $null } }
+function Set-StoredApproval($Id, [string]$Name, [string]$Words) {
+    $s = Read-BoardState; $r = Get-ItemRecord $s $Id
+    if (-not $r['approvals']) { $r['approvals'] = @{} }
+    $r['approvals'][$Name] = @{ words = $Words; at = (Get-Date).ToUniversalTime().ToString('o') }; Write-BoardState $s
+}
+# The confidence a gate's evidence recorded (the Output Done figure merge.ps1 reads), kept in board state because the
+# reviews file it came from is removed before the pull request is marked ready.
+function Get-StoredConfidence($Id, [string]$Gate) { $s = Read-BoardState; $k = "$Id"; if ($s.ContainsKey($k) -and $s[$k]['confidence'] -and $s[$k]['confidence'].ContainsKey($Gate)) { $s[$k]['confidence'][$Gate] } else { $null } }
+function Set-StoredConfidence($Id, [string]$Gate, [int]$Value) {
+    $s = Read-BoardState; $r = Get-ItemRecord $s $Id
+    if (-not $r['confidence']) { $r['confidence'] = @{} }
+    $r['confidence'][$Gate] = @{ value = $Value; at = (Get-Date).ToUniversalTime().ToString('o') }; Write-BoardState $s
+}
 function Get-StoredWorktree($Id) { $s = Read-BoardState; $k = "$Id"; if ($s.ContainsKey($k)) { $s[$k]['worktree'] } else { $null } }
 function Set-StoredWorktree($Id, [string]$Path) { $s = Read-BoardState; $r = Get-ItemRecord $s $Id; if ($r['worktree'] -ne $Path) { $r['worktree'] = $Path; Write-BoardState $s } }
 
@@ -748,16 +917,21 @@ function Test-Check {
     $ok = switch ($Check.type) {
         'pattern'         { [regex]::IsMatch($Evidence, $Check.pattern) }
         'slice'           { $script:sliceProblem = Get-SliceProblem $Evidence (Get-SliceLayers $Config); $null -eq $script:sliceProblem }
-        'section'         { $s = Get-Section $Evidence $Check.name; $null -ne $s -and $s -ne '' -and -not [regex]::IsMatch($s, '(?im)^\s*(status:\s*)?(open|tbd|todo)\b(?!\s+findings:\s*0\s*$)') }
+        # A closing count of none ("Open findings: 0", "Open personas: 0") is a closed section, whatever it counts.
+        'section'         { $s = Get-Section $Evidence $Check.name; $null -ne $s -and $s -ne '' -and -not [regex]::IsMatch($s, '(?im)^\s*(status:\s*)?(open|tbd|todo)\b(?![ \t]+\w+(?:[ \t]+\w+)*:[ \t]*0[ \t]*$)') }
         'frontMatter'     { $fm = Get-FrontMatter $Evidence; $null -ne $fm -and $fm.Contains($Check.field) -and @($fm[$Check.field] | Where-Object { "$_".Trim().Length -ge 3 }).Count -gt 0 }
-        'wkrAssigned'     { $script:StoreRoot = $Root; [bool](Get-StoredWkr $Item.id) -or [regex]::IsMatch($Evidence, '(?m)^WKR:\s*\S') }
-        'specAgreed'      { $null -eq (Get-SpecApprovalProblem $Evidence $Root) }
-        'retroDone'       { [bool](Get-RetroNote $Config $ev $Root) }
-        'outcomeCurrent'  {
-            $head = if ($Check.ContainsKey('head')) { $Check.head } else { git -C $Root rev-parse HEAD 2>$null }
-            (-not (Test-Path (Join-Path $Root '.specify/reviews/outcome-attempt-pending'))) -and $null -eq (Get-OutcomeProblem $Evidence $ev.id "$head")
+        # Who manages the item and the operator's approvals are the workflow's own records (board state), never the issue.
+        'wkrAssigned'     { $script:StoreRoot = $Root; [bool](Get-StoredWkr $Item.id) }
+        'approved'        { $script:StoreRoot = $Root; [bool](Get-StoredApproval $Item.id $Check.name) }
+        'specAgreed'      { $null -eq (Get-SpecApprovalProblem $Evidence $Root $ev.id) }
+        # One retrospective per worker: an item of a parent closes without a note of its own (the parent carries it).
+        'retroDone'       { ($Item -is [System.Collections.IDictionary] -and $Item.Contains('parent') -and $Item['parent']) -or [bool](Get-RetroNote $Config $ev $Root) }
+        'noOpen'          {
+            # "Decisions for Martin" was renamed "Decisions for the operator" (#24): either heading is read, so records
+            # and repo configs from before the rename are still checked.
+            $names = @($Check.name, ($Check.name -replace '\bMartin\b', 'the operator'), ($Check.name -replace '\bthe operator\b', 'Martin')) | Select-Object -Unique
+            -not @($names | ForEach-Object { Get-Section $Evidence $_ } | Where-Object { $null -ne $_ -and [regex]::IsMatch($_, '(?i)\bopen\b') }).Count
         }
-        'noOpen'          { $s = Get-Section $Evidence $Check.name; $null -eq $s -or -not [regex]::IsMatch($s, '(?i)\bopen\b') }
         'noOpenQuestions' { @(Get-OpenQuestions $Evidence).Count -eq 0 }
         'confidence'      {
             $s = Get-Section $Evidence $Check.name
@@ -767,8 +941,8 @@ function Test-Check {
             $f -and $f.Success -and [int]$f.Groups[1].Value -ge $min -and $why
         }
         'productOutcome'  {
-            # The current product outcome, in Martin's words: .specify/memory/product-outcome.md with
-            # "Outcome: <what>" and "Words: <what Martin said>".
+            # The current product outcome, in the operator's words: .specify/memory/product-outcome.md with
+            # "Outcome: <what>" and "Words: <what the operator said>".
             $f = Join-Path $Root '.specify/memory/product-outcome.md'
             if (-not (Test-Path $f)) { $false } else {
                 $t = Get-Content $f -Raw
@@ -802,7 +976,16 @@ function Test-Check {
         default           { throw "Unknown check type '$($Check.type)'." }
     }
     if ($ok) { $null }
-    elseif ($Check.type -eq 'slice') { @{ message = ($Check.message -replace '<step>: <the layer missing or empty>', $script:sliceProblem) } }
+    elseif ($Check.type -eq 'slice') {
+        # The refusal shows the format, so a worker need not read this module to learn it.
+        $fmt = "expected under '## Vertical slice': '### Step n: <what a customer can do>' then '- Shows: <where a user sees or uses it>'"
+        $lay = @(Get-SliceLayers $Config); if ($lay.Count) { $fmt += " and '- <Layer>: <what>' (or 'not needed: <reason>') for $($lay -join ', ')" }
+        @{ message = "$($Check.message -replace '<step>: <the layer missing or empty>', $script:sliceProblem) ($fmt)" }
+    }
+    elseif ($Check.type -eq 'noOpenQuestions') {
+        $why = @(Get-OpenQuestions $Evidence | Where-Object { $_['why'] } | ForEach-Object { "$($_.id): $($_.why)" })
+        @{ message = if ($why.Count) { "$($Check.message) ($($why -join '; '))" } else { $Check.message } }
+    }
     elseif ($Check.type -eq 'script' -and $script:lastScriptLog) {
         $l = $script:lastScriptLog; $script:lastScriptLog = $null
         @{ message = "$($Check.message) (output in $($l.path); it ends:`n$($l.tail))" }
@@ -819,7 +1002,7 @@ function Get-ShiftKey($Config, [string]$From, [string]$To) {
 
 function Test-Move {
     # Returns @{ ok; shift; failures; skipped } without changing anything.
-    param($Config, $Item, [Parameter(Mandatory)][string]$To, $Adapter, [string]$Root = '.', [object[]]$AllItems, [switch]$SkipScripts)
+    param($Config, $Item, [Parameter(Mandatory)][string]$To, $Adapter, [string]$Root = '.', [object[]]$AllItems, [switch]$SkipScripts, [string]$Reason)
     $from = $Item.state
     $failures = [Collections.Generic.List[string]]::new()
     $skipped = [Collections.Generic.List[string]]::new()
@@ -844,7 +1027,7 @@ function Test-Move {
     elseif (-not ($To -eq $next -or $isBack -or $isExtra -or $To -eq (Get-CategoryState $Config 'Removed'))) { $failures.Add("$from cannot move to $To; the next state is $next") }
 
     # WIP limit of the state being entered; an Expedite item is not held by it.
-    if ($toDef.wipLimit -and $AllItems -and -not ($Config.tags.expedite -and @($Item.tags) -contains $Config.tags.expedite)) {
+    if ($toDef.wipLimit -and $AllItems -and -not (Test-IsExpedited $Config $Item)) {
         # A parent and its items share one slot: the parent's items, and the parent itself, are not counted against an item of it.
         $family = if ($Item -is [System.Collections.IDictionary] -and $Item.Contains('parent') -and $Item['parent']) { "$($Item['parent'])" } else { $null }
         $inTarget = @($AllItems | Where-Object { $_.state -eq $To -and "$($_.id)" -ne "$($Item.id)" -and -not ($family -and ("$($_.id)" -eq $family -or ($_ -is [System.Collections.IDictionary] -and $_.Contains('parent') -and "$($_['parent'])" -eq $family))) -and -not ($_ -is [System.Collections.IDictionary] -and $_.Contains('parent') -and $_['parent']) }).Count
@@ -857,14 +1040,17 @@ function Test-Move {
     if ($shift) {
         $evItem = Get-EvidenceItem $Item $Adapter $Root
         $evidence = Get-ItemEvidence $evItem $Root
+        # Out of Proposed to Removed or Closed, the move's own reason ("Removed because: ...", "Done by: ...") is its
+        # evidence: nothing is written on the issue.
+        if ($Reason -and $from -eq (Get-EntryState $Config) -and ($key -eq '*>Removed' -or $isExtra)) { $evidence = "$evidence`n$Reason" }
         foreach ($c in $shift.checks) {
             $r = Test-Check -Check $c -Item $Item -EvidenceItem $evItem -Evidence $evidence -Adapter $Adapter -Root $Root -SkipScripts:$SkipScripts -Config $Config
             if ($r -and $r.ContainsKey('skipped')) { $skipped.Add($r.message) }
             elseif ($r) { $failures.Add($r.message) }
         }
-        # outcomeSeen: the repo also keeps an item at Outcome Done until Martin has seen each outcome working.
+        # outcomeSeen: the repo also keeps an item at Outcome Done until the operator has seen each outcome working.
         if ($Config.ContainsKey('outcomeSeen') -and $Config.outcomeSeen -and $shift.name -eq 'OutcomeDone' -and "$evidence" -notmatch '(?m)^Seen:\s*\S') {
-            $failures.Add("no 'Seen:' line: Martin has not yet seen each outcome working, in his words")
+            $failures.Add("no 'Seen:' line: the operator has not yet seen each outcome working, in his words")
         }
     }
     @{ ok = ($failures.Count -eq 0 -and $skipped.Count -eq 0); shift = $shift; failures = @($failures); skipped = @($skipped) }
@@ -873,7 +1059,7 @@ function Test-Move {
 function Move-WorkItem {
     # The only way an item's state changes. Checks the policy, then sets the state and records the move and its reason.
     param($Config, [Parameter(Mandatory)]$Id, [Parameter(Mandatory)][string]$To, [Parameter(Mandatory)][string]$Reason,
-          $Adapter, [string]$Root = '.', [switch]$WhatIf)
+          $Adapter, [string]$Root = '.', [switch]$WhatIf, [switch]$RunScripts)
     if (-not $Adapter) { $Adapter = Get-BoardAdapter $Config $Root }
     $item = & $Adapter.GetItem $Id
     if (-not $item) { throw "Item $Id not found." }
@@ -886,9 +1072,12 @@ function Move-WorkItem {
         return @{ ok = $true; moved = $false; message = "state field was empty; set it to $To" }
     }
     $all = @(& $Adapter.GetItems)
-    $t = Test-Move -Config $Config -Item $item -To $To -Adapter $Adapter -Root $Root -AllItems $all
-    if (-not $t.ok) { return @{ ok = $false; moved = $false; from = $item.state; to = $To; failures = $t.failures } }
-    if ($WhatIf) { return @{ ok = $true; moved = $false; from = $item.state; to = $To; shift = $t.shift.name } }
+    # A -WhatIf only asks whether the item could move: it never starts the policy's scripts (done-checks.ps1 is a full
+    # live proof). -RunScripts runs them anyway, for a caller whose answer depends on them (pr-ready.ps1).
+    $skip = $WhatIf -and -not $RunScripts
+    $t = Test-Move -Config $Config -Item $item -To $To -Adapter $Adapter -Root $Root -AllItems $all -Reason $Reason -SkipScripts:$skip
+    if ($t.failures.Count -or (-not $skip -and -not $t.ok)) { return @{ ok = $false; moved = $false; from = $item.state; to = $To; failures = $t.failures } }
+    if ($WhatIf) { return @{ ok = $true; moved = $false; from = $item.state; to = $To; shift = $t.shift.name; skipped = $t.skipped } }
 
     $fromCat = (Get-StateDef $Config $item.state).category
     $toCat = (Get-StateDef $Config $To).category
@@ -909,7 +1098,16 @@ function Move-WorkItem {
 function Get-OpenQuestions([string]$Evidence) {
     $s = Get-Section $Evidence 'Questions'
     if (-not $s) { return @() }
-    @([regex]::Matches($s, '(?im)^\s*-\s*(Q-\d+)\b(.*?)\bopen\s*$') | ForEach-Object { @{ id = $_.Groups[1].Value; text = $_.Groups[2].Value.Trim() } })
+    $open = @([regex]::Matches($s, '(?im)^\s*-\s*(Q-\d+)\b(.*?)\bopen\s*$') | ForEach-Object { @{ id = $_.Groups[1].Value; text = $_.Groups[2].Value.Trim() } })
+    # Only the watch closes a question, from the operator's reply: it writes 'answered: "<reply>" (<who>, <when>)'.
+    # A question closed any other way (a worker marking it answered to pass this check) still waits for the operator.
+    $lines = @([regex]::Matches($s, '(?im)^\s*-\s*(Q-\d+)\b([^\n]*)$'))
+    $self = @($lines | Where-Object { $_.Groups[2].Value -notmatch '(?i)\bopen\s*$' -and $_.Groups[2].Value -notmatch '(?i)\banswered:\s*".*"\s*\([^()]+,[^()]+\)\s*$' } |
+        ForEach-Object { @{ id = $_.Groups[1].Value; text = $_.Groups[2].Value.Trim(); why = 'not answered by the operator through the watch' } })
+    # An id names one question: a reused id lets an answer to one close the other.
+    $reused = @($lines | Group-Object { $_.Groups[1].Value.ToUpper() } | Where-Object Count -gt 1 |
+        ForEach-Object { @{ id = $_.Group[0].Groups[1].Value; text = ''; why = "id used $($_.Count) times" } })
+    @($open + $self + $reused)
 }
 
 function Sync-ItemWatch {
@@ -945,7 +1143,7 @@ function Sync-ItemWatch {
     $open = @(Get-OpenQuestions (Get-ItemEvidence $item $Root))
     $tag = $Config.tags.blocked
     $isBlocked = $item.tags -contains $tag
-    # `blocked` also stays while a reason tag (spec-reconcile-required, outcome-check-failed, ...) is on the item.
+    # `blocked` also stays while a reason tag (spec-reconcile-required, more-information-needed) is on the item.
     $reasons = @($Config['blockedReasons'] | Where-Object { $_ -and $item.tags -contains $_ })
     $want = [bool]($open.Count -or $reasons.Count)
     if ($want -and -not $isBlocked) { & $Adapter.SetTag $item $tag $true }
@@ -1018,16 +1216,36 @@ function Invoke-AdoptionApply {
 
 # ---------------------------------------------------------------- the manager
 
-function Get-PullOrder($Config, [object[]]$Items) {
-    # Expedite first, then the current focus (the repo's own "focus" tag, if it sets one), then the oldest.
+# The spec's "## Assumptions" section: each line ends "Validated: <how>" or "Not validated: <why>", or the section is "None".
+# Returns why it fails, or $null. -AllowNotValidated accepts a "Not validated:" line (the operator saw it and approved).
+function Get-AssumptionProblem([string]$Text, [switch]$AllowNotValidated) {
+    $s = Get-Section (("$Text") -replace "`r`n", "`n") 'Assumptions'
+    if ($null -eq $s) { return 'no Assumptions section' }
+    if (-not $s) { return "the Assumptions section is empty (list each assumption, or write None)" }
+    if ($s -match '(?i)^none\.?$') { return $null }
+    foreach ($line in @($s -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+        if ($line -match '(?i)\bNot validated:') { if (-not $AllowNotValidated) { return "an assumption is not validated: $line" } }
+        elseif ($line -notmatch '(?i)\bValidated:') { return "an assumption says neither 'Validated:' nor 'Not validated:': $line" }
+    }
+    $null
+}
+
+# An item counts as expedited only when it has the Expedite tag and the operator's recorded Expedite approval
+# (record-approval.ps1 -Name Expedite); without the approval the tag is ignored.
+function Test-IsExpedited($Config, $Item) {
     $exp = $Config.tags.expedite
+    [bool]($exp -and @($Item.tags) -contains $exp -and (Get-StoredApproval $Item.id 'Expedite'))
+}
+
+function Get-PullOrder($Config, [object[]]$Items) {
+    # Expedite (with the operator's recorded approval) first, then the current focus (the repo's own "focus" tag, if it sets one), then the oldest.
     $focus = if ($Config.tags -is [System.Collections.IDictionary] -and $Config.tags.Contains('focus')) { $Config.tags.focus } else { $null }
-    $Items | Sort-Object @{ Expression = { if ($exp -and $_.tags -contains $exp) { 0 } elseif ($focus -and $_.tags -contains $focus) { 1 } else { 2 } } }, @{ Expression = { Get-StateSince $_ } }
+    $Items | Sort-Object @{ Expression = { if (Test-IsExpedited $Config $_) { 0 } elseif ($focus -and $_.tags -contains $focus) { 1 } else { 2 } } }, @{ Expression = { Get-StateSince $_ } }
 }
 
 function Invoke-WorkflowManager {
     # One pass: pull from wait columns into free slots, report work whose policy to move on passes,
-    # find hung work, and list what needs Martin. Returns a report; changes only states and move records.
+    # find hung work, and list what needs the operator. Returns a report; changes only states and move records.
     param($Config, $Adapter, [string]$Root = '.', [datetime]$Now = (Get-Date).ToUniversalTime(), [switch]$WhatIf)
     if (-not $Adapter) { $Adapter = Get-BoardAdapter $Config $Root }
     $report = [ordered]@{ at = $Now.ToString('o'); pulls = @(); ready = @(); failing = @(); actions = @(); stuck = @(); attention = @(); statusFixed = @() }
@@ -1055,12 +1273,11 @@ function Invoke-WorkflowManager {
         foreach ($c in @($pf['children'])) { $grouped["$c"] = $p.id }
     }
 
-    # 1. Find work whose policy to move on passes. The manager never moves it: the item's worker does (Martin, 2026-12-02).
+    # 1. Find work whose policy to move on passes. The manager never moves it: the item's worker does (the operator, 2026-12-02).
     foreach ($item in @(& $Adapter.GetItems)) {
         if ($grouped.ContainsKey("$($item.id)")) { continue }
         $def = Get-StateDef $Config $item.state
-        $parentReady = (Test-IsParent $item) -and (Test-StateFlag $Config $item.state 'parentsSplit') -and -not (Test-OneSpec $Config)
-        if (($def.kind -notin 'work', 'wait-children' -and -not $parentReady) -or $item.tags -contains $blocked) { continue }
+        if ($def.kind -notin 'work', 'wait-children' -or $item.tags -contains $blocked) { continue }
         $full = & $Adapter.GetItem $item.id
         $iorder = Get-ItemOrder $Config $full
         $i = Get-StateIndex $iorder $item.state; if ($i -lt 0 -or $i -ge $iorder.Count - 1) { continue }
@@ -1094,23 +1311,35 @@ function Invoke-WorkflowManager {
         $handed = @($all | Where-Object { $_.state -eq $w.name -and $bs.ContainsKey("$($_.id)") -and "$($bs["$($_.id)"]['pullTo'])" -eq $next.name })
         $handedIds = @($handed | ForEach-Object { "$($_.id)" })
         $free = if ($next.wipLimit) { $next.wipLimit - @($all | Where-Object { $_.state -eq $next.name }).Count - $handed.Count } else { [int]::MaxValue }
-        foreach ($cand in @(Get-PullOrder $Config @($all | Where-Object { $_.state -eq $w.name -and $_.tags -notcontains $blocked -and $handedIds -notcontains "$($_.id)" -and -not $grouped.ContainsKey("$($_.id)") -and -not ((Test-StateFlag $Config $w.name 'parentsSplit') -and (Test-IsParent $_) -and -not (Test-OneSpec $Config)) }))) {
+        # A handed-out item still waiting has a worker that may never have started (its session start refused, say):
+        # its start or resume is reported again on every pass, so its slot is never held with nobody working it.
+        foreach ($h in $handed) {
+            if ($grouped.ContainsKey("$($h.id)")) { continue }
+            $hr = $bs["$($h.id)"]
+            $hw = "$($hr['wkr'])"
+            if (-not $hw -and $h.ContainsKey('parent') -and $h.parent) { $hw = "$(Get-StoredWkr $h.parent)" }
+            $firstWork = @($order | Where-Object { (Get-StateDef $Config $_).kind -eq 'work' })[0]
+            $ha = if ($hr['pullAction']) { "$($hr['pullAction'])" } elseif ($next.name -eq $firstWork -and $hw -eq "WKR-$($h.id)") { 'start-wkr' } else { 'resume-wkr' }
+            $report.actions += @{ action = $ha; id = $h.id; wkr = $hw; state = $next.name; again = $true }
+        }
+        foreach ($cand in @(Get-PullOrder $Config @($all | Where-Object { $_.state -eq $w.name -and $_.tags -notcontains $blocked -and $handedIds -notcontains "$($_.id)" -and -not $grouped.ContainsKey("$($_.id)") }))) {
             # An Expedite item is pulled even into a full state; the others wait for a free slot.
-            if ($free -le 0 -and -not ($Config.tags.expedite -and @($cand.tags) -contains $Config.tags.expedite)) { break }
-            # Which worker owns an item is kept in the board state (an older "WKR:" line on the item still counts).
+            if ($free -le 0 -and -not (Test-IsExpedited $Config $cand)) { break }
+            # Which worker owns an item is kept in the board state only.
             $owner = Get-StoredWkr $cand.id
-            if (-not $owner) { $legacy = [regex]::Match((Get-ItemEvidence $cand $Root), '(?m)^WKR:\s*(\S+)'); if ($legacy.Success) { $owner = $legacy.Groups[1].Value } }
             if (-not $owner -and $cand.ContainsKey('parent') -and $cand.parent) { $owner = Get-StoredWkr $cand.parent }
             # A worker is given out when an item is pulled into the first work state of the order.
             $firstWork = @($order | Where-Object { (Get-StateDef $Config $_).kind -eq 'work' })[0]
             if (-not $owner -and $next.name -eq $firstWork) {
                 $wkr = "WKR-$($cand.id)"
                 if (-not $WhatIf) { Set-StoredWkr $cand.id $wkr }
-                $report.actions += @{ action = 'start-wkr'; id = $cand.id; wkr = $wkr; state = $next.name }
+                $pa = @{ action = 'start-wkr'; id = $cand.id; wkr = $wkr; state = $next.name }
             }
-            else { $report.actions += @{ action = 'resume-wkr'; id = $cand.id; wkr = "$owner"; state = $next.name } }
+            else { $pa = @{ action = 'resume-wkr'; id = $cand.id; wkr = "$owner"; state = $next.name } }
+            $report.actions += $pa
             # Handed out, not moved: the worker moves the item into the slot (auto-advance does it on the worker's first step).
-            if (-not $WhatIf) { $s = Read-BoardState; (Get-ItemRecord $s $cand.id)['pullTo'] = $next.name; Write-BoardState $s }
+            # The action is kept so a later pass can report it again while the item still waits.
+            if (-not $WhatIf) { $s = Read-BoardState; $pr = Get-ItemRecord $s $cand.id; $pr['pullTo'] = $next.name; $pr['pullAction'] = $pa.action; Write-BoardState $s }
             $report.pulls += @{ id = $cand.id; from = $w.name; to = $next.name }; $free--
         }
     }
@@ -1121,7 +1350,8 @@ function Invoke-WorkflowManager {
         $since = Get-StateSince $item
         $waited = [math]::Round(($Now - $since.ToUniversalTime()).TotalHours, 1)
         if ($item.tags -contains $blocked) { $report.attention += @{ kind = 'blocked'; id = $item.id; state = $item.state; waitedHours = $waited } }
-        elseif ($def.kind -eq 'wait-martin' -or ((Test-IsParent $item) -and (Test-StateFlag $Config $item.state 'parentsSplit') -and -not (Test-OneSpec $Config))) { $report.attention += @{ kind = 'decision'; id = $item.id; state = $item.state; waitedHours = $waited } }
+        elseif ($def.kind -eq 'wait-martin') { $report.attention += @{ kind = 'decision'; id = $item.id; state = $item.state; waitedHours = $waited } }
+        if ($Config.tags.expedite -and @($item.tags) -contains $Config.tags.expedite -and -not (Test-IsFinished $Config $item.state) -and -not (Test-IsExpedited $Config $item)) { $report.attention += @{ kind = 'expedite-unapproved'; id = $item.id; state = $item.state } }
         foreach ($oq in @(Get-OpenQuestions (Get-ItemEvidence $item $Root))) { $report.attention += @{ kind = 'question'; id = $item.id; question = $oq.id; state = $item.state } }
         # The options of a one-spec work package have no worker of their own: its worker is watched, not them.
         if ($def.kind -eq 'work' -and $def.stuckAfterMinutes -and $item.tags -notcontains $blocked -and -not $grouped.ContainsKey("$($item.id)")) {
@@ -1143,7 +1373,7 @@ function Invoke-WorkflowManager {
 }
 
 function Format-AttentionList($Report) {
-    $lines = @("# Waiting on Martin ($($Report.at))", '')
+    $lines = @("# Waiting on the operator ($($Report.at))", '')
     if (-not $Report.attention) { return ($lines + 'Nothing is waiting on you.') -join "`n" }
     foreach ($a in $Report.attention) {
         $lines += switch ($a.kind) {
@@ -1151,6 +1381,7 @@ function Format-AttentionList($Report) {
             'blocked'      { "- #$($a.id) is **blocked** in $($a.state) ($($a.waitedHours) h)." }
             'question'     { "- #$($a.id) has open question **$($a.question)**." }
             'hung'         { "- #$($a.id) is hung in $($a.state): $($a.detail)." }
+            'expedite-unapproved' { "- #$($a.id) is tagged Expedite without the operator's recorded approval; it is pulled in the usual order." }
             'pull-refused' { "- #$($a.id) could not be pulled from $($a.state): $($a.detail)." }
             default        { "- #$($a.id): $($a.kind)" }
         }
@@ -1158,6 +1389,13 @@ function Format-AttentionList($Report) {
     $lines -join "`n"
 }
 
-Export-ModuleMember -Function New-ManagerDir, Get-EvidenceItem, Get-TopicBranch, Get-SupportedState, Get-AdoptionPlan, Format-AdoptionPlan, Invoke-AdoptionApply, Test-IsParent, Get-ItemOrder, Get-WorkflowConfig, Get-WorkflowConfigProblem, Get-OperatorOnlyMatch, Get-StateIndex, Get-PullOrder, Get-SharedDriftAt, Get-SliceLayers, Get-SliceProblem, Get-CategoryState, Get-EntryState, Test-StateFlag, Test-IsFinished, Get-StateDef, New-FileBoardAdapter, New-GitHubBoardAdapter, Get-BoardAdapter,
+# A button or menu label the operator picked ("Approve as written", "Yes, approve") is the tool's text, not his words:
+# an approval needs what he said. True when the words are only such a fixed phrase.
+function Test-IsFixedApprovalPhrase([string]$Words) {
+    $w = (("$Words".ToLowerInvariant() -replace '[^\w\s]', ' ') -replace '\s+', ' ').Trim()
+    $w -match '^(?:(?:yes|ok|okay|sure)\s)?(?:yes|y|ok|okay|sure|lgtm|go|go ahead|proceed|continue|confirm(?:ed)?|approve[ds]?|accept(?:ed)?|agree[ds]?)(?:\s(?:it|this|that|all|now|the\s)?\s?(?:revised\s)?(?:spec|plan|package|work package|wp|changes?)?(?:\s?as written|\sas is|\sand build)?)?$'
+}
+
+Export-ModuleMember -Function Test-IsFixedApprovalPhrase, Get-WorkerPrefix, Get-RouteMismatch, Get-OtherItemPrs, Get-TitleWords, Get-DuplicateCandidates, Test-IsSyncedPath, Get-SyncedChangeRefusal, New-ManagerDir, Set-StoredApproval, Get-StoredConfidence, Set-StoredConfidence, Get-BuildCommands, Get-EvidenceItem, Get-TopicBranch, Get-SupportedState, Get-AdoptionPlan, Format-AdoptionPlan, Invoke-AdoptionApply, Test-IsParent, Get-ItemOrder, Get-WorkflowConfig, Get-WorkflowConfigProblem, Get-OperatorOnlyMatch, Get-StateIndex, Get-PullOrder, Test-IsExpedited, Get-AssumptionProblem, Get-SharedDriftAt, Get-SliceLayers, Get-SliceProblem, Get-CategoryState, Get-EntryState, Test-StateFlag, Test-IsFinished, Get-StateDef, New-FileBoardAdapter, New-GitHubBoardAdapter, Get-BoardAdapter,
     Get-ItemEvidence, Get-Section, Get-ItemMoves, Get-StateSince, Test-Check, Test-Move, Move-WorkItem, Invoke-WorkflowManager, Format-AttentionList, Get-OpenQuestions, Sync-ItemWatch,
-    Get-SpecAgreed, Get-SpecApprovalProblem, Resolve-SpecPath, Get-SharedSource, Get-RetroNote, Get-TextHash, Test-TextHash, Get-ItemFolder, Get-ItemRecordPath, New-ItemFolder, Get-ItemDocsMode, Get-ArtifactName, Get-ItemArtifacts, Get-ItemArtifactText, Get-ItemArtifactVersions, Get-ItemDocFiles, Publish-ItemDocs, Get-ItemDocsDrift, Restore-ItemDocs, Get-ItemDocsRepoArgs, Get-LastActivity, Get-StoredWkr, Get-ItemRoot, Get-StoredWorktree, Set-StoredWorktree, Get-FrontMatter, Get-OutcomeProblem, Get-SkillText, Get-SkillCopies, Resolve-SkillsFolder, Get-SharedDrift
+    Get-SpecAgreed, Get-SpecApprovalProblem, Get-SpecApproval, Get-StoredSpec, Set-StoredSpecPresented, Set-StoredSpecApproval, Add-StoredSpecFix, Get-CurrentItemId, Get-StoredApproval,Resolve-SpecPath, Get-SharedSource, Get-RetroNote, Get-TextHash, Test-TextHash, Get-ItemFolder, Get-ItemRecordPath, New-ItemFolder, Get-ItemDocsMode, Get-ArtifactName, Get-ItemArtifacts, Get-ItemArtifactText, Get-ItemArtifactVersions, Get-ItemDocFiles, Publish-ItemDocs, Get-ItemDocsDrift, Restore-ItemDocs, Get-ItemDocsRepoArgs, Get-LastActivity, Get-StoredWkr, Get-ItemRoot, Get-StoredWorktree, Set-StoredWorktree, Get-FrontMatter, Get-SkillText, Get-SkillCopies, Resolve-SkillsFolder, Get-SharedDrift

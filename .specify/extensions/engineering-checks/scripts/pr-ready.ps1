@@ -3,7 +3,8 @@
 #   1. the working tree is clean (nothing uncommitted or untracked);
 #   2. the branch has a remote branch and matches it (nothing unpushed, nothing to pull);
 #   3. the shared copies under .specify/extensions/ match their source (nkda-speckit's extensions/);
-#   4. done-checks.ps1 passes.
+#   4. the item meets the policy for In review (the build and tests included);
+#   5. the PR's required CI checks have passed. The end-to-end scenarios run in the merge queue, on the combined result.
 # The source is NKDA_SPECKIT_SOURCE, or `sharedSource` in .specify/memory/workflow.json, relative to the
 # repo's main checkout. In the source repo itself there are no copies to compare.
 param([int]$Number)
@@ -13,9 +14,10 @@ $fail = [Collections.Generic.List[string]]::new()
 $dirty = @(git status --porcelain -uall)
 if ($LASTEXITCODE -ne 0) { Write-Error 'git status failed; the working tree is not known.'; exit 1 }
 # The item's own local working copies are never committed, so they are not uncommitted work: the run state under
-# .specify/items/, and, where the item's documents are kept as issue artifacts, the item's folder. Only untracked
+# .specify/items/ and Spec Kit's run state, and, where the item's documents are kept as issue artifacts, the item's folder. Only untracked
 # files there are left out; a tracked change in them still counts.
-$local = @('.specify/items/')
+# Spec Kit's own run state (.specify/workflows/runs/) is local too: a run paused at a gate is kept, never committed.
+$local = @('.specify/items/', '.specify/workflows/runs/')
 try {
     Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
     if ((Get-ItemDocsMode '.') -eq 'artifacts' -and (Test-Path .specify/items/current.json)) {
@@ -72,12 +74,12 @@ if (-not $isSource) {
         # in progress in nkda-speckit never blocks an item. With no sharedCommit, the live checkout is used.
         $sc = ''
         if (Test-Path .specify/memory/workflow.json) { $wc = Get-Content .specify/memory/workflow.json -Raw | ConvertFrom-Json; if ($wc.PSObject.Properties['sharedCommit']) { $sc = "$($wc.sharedCommit)" } }
-        try { foreach ($d in (Get-SharedDriftAt $src (Get-Location).Path $sc)) { $fail.Add("shared file differs from its source$(if ($sc) { " at $($sc.Substring(0, 7))" }): $d (run nkda-speckit's scripts/sync-to-repo.ps1)") } }
+        try { foreach ($d in (Get-SharedDriftAt $src (Get-Location).Path $sc)) { $fail.Add("shared file differs from its source$(if ($sc) { " at $($sc.Substring(0, 7))" }): $d (tell the nkda-speckit session; only it syncs)") } }
         catch { $fail.Add("the shared copies cannot be checked: $($_.Exception.Message)") }
     }
 }
 
-# Specs are not kept (Martin): once the outcome checks have passed, the item's folder, specs/<issue>-<name>/, is
+# Specs are not kept (the operator): once the item is built, the item's folder, specs/<issue>-<name>/, is
 # reconciled into the docs and deleted in this pull request, before it is marked ready.
 if (Test-Path .specify/items/current.json) {
     $curId = (Get-Content .specify/items/current.json -Raw | ConvertFrom-Json).number
@@ -98,7 +100,7 @@ if (Test-Path .specify/items/current.json) {
 $temp = @(git ls-files -- .specify/bugs .specify/assessments .specify/reviews .specify/wkr 2>$null)
 if ($temp) { $fail.Add("temporary workflow files are tracked on this branch: $($temp -join ', '). Fold what matters into the item's record or the docs, then remove them (git rm) in this pull request") }
 
-# Ready means Output Done: the item is in In review, or its move there passes (real-system checks included).
+# Ready means the item is in In review, or its move there passes.
 if (-not $fail.Count -and (Test-Path .specify/items/current.json) -and -not (Test-Path 'extensions/engineering-checks/extension.yml')) {
     $rid = (Get-Content .specify/items/current.json -Raw | ConvertFrom-Json).number
     # An item already in In review or past it (Validating, Delivering) has met that gate: only an earlier one is checked.
@@ -108,13 +110,14 @@ if (-not $fail.Count -and (Test-Path .specify/items/current.json) -and -not (Tes
         if ((Get-StateIndex $rorder $ritem.state) -lt 0) { $rorder = @($rcfg.order) }
         $ri = Get-StateIndex $rorder 'In review'; $ri -ge 0 -and (Get-StateIndex $rorder $ritem.state) -ge $ri
     } catch { $false }
-    if (-not $past) { $chk = pwsh -NoProfile -File (Join-Path $PSScriptRoot 'move-state.ps1') -Id $rid -To 'In review' -Reason 'pr-ready check' -WhatIf
+    if (-not $past) { $chk = pwsh -NoProfile -File (Join-Path $PSScriptRoot 'move-state.ps1') -Id $rid -To 'In review' -Reason 'pr-ready check' -WhatIf -RunScripts
     if ($LASTEXITCODE -ne 0) { $fail.Add("#$rid does not meet the policies for In review yet: $(($chk | Select-Object -Skip 1) -join ' ')") } }
 }
-if (-not $fail.Count) {
-    $done =@('.specify/extensions/engineering-checks/scripts/done-checks.ps1', 'extensions/engineering-checks/scripts/done-checks.ps1') | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $done) { $fail.Add('done-checks.ps1 was not found') }
-    else { pwsh -NoProfile -File $done; if ($LASTEXITCODE -ne 0) { $fail.Add('done-checks.ps1 failed') } }
+if (-not $fail.Count -and $pr) {
+    # The PR's own CI must have passed (failing or still running both stop it). The end-to-end scenarios run in the
+    # merge queue, on the combined result, never as a local run (the operator, 2026-12-03).
+    $ci = gh pr checks $pr.number --required 2>&1
+    if ($LASTEXITCODE -ne 0) { $fail.Add("the pull request's required CI checks have not passed: $(($ci | Select-Object -First 5) -join '; ')") }
 }
 
 if ($fail.Count) { $fail | ForEach-Object { Write-Error "not ready: $_" -ErrorAction Continue }; exit 1 }
@@ -124,4 +127,6 @@ if (-not $mine) { Write-Error 'this branch has no open pull request.'; exit 1 }
 if ($Number -and $Number -ne $mine.number) { Write-Error "PR #$Number is not this branch's pull request (#$($mine.number)); only the branch that passed the checks can be marked ready."; exit 1 }
 gh pr ready $mine.number
 if ($LASTEXITCODE -ne 0) { exit 1 }
+# The guard's cached answer for this branch said draft: it is ready now, so the guard reads it again.
+$gd = git rev-parse --absolute-git-dir 2>$null; if ($gd) { Remove-Item (Join-Path $gd 'nkda-guard-pr.json') -ErrorAction SilentlyContinue }
 exit 0
