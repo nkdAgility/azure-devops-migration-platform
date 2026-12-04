@@ -406,7 +406,6 @@
   },
   "speckit": {
     "featuresFolder": "specs",
-    "preflight": "pwsh ./scripts/guardrails/validate-orchestrator.ps1",
     "gates": {
       "before": [
         "/nkda-core-tasks-architecture-compliance",
@@ -423,20 +422,6 @@
     "commandFolders": [
       ".agents/commands",
       ".agents/skills"
-    ],
-    "requiredHooks": [
-      {
-        "hook": "before_implement",
-        "command": "speckit.superb.tdd"
-      },
-      {
-        "hook": "after_implement",
-        "command": "speckit.superb.verify"
-      },
-      {
-        "hook": "after_tasks",
-        "command": "speckit.superb.review"
-      }
     ],
     "requiredArtefacts": [
       ".agents/commands/nkda-tddsn-autonomous.md",

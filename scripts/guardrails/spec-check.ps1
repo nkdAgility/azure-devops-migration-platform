@@ -83,4 +83,4 @@ foreach ($f in $files) {
   }
 }
 
-if ($issues.Count -eq 0) { "CLEAN: $($files.Count) files, $($headings.Count) entries" } else { $issues | Sort-Object -Unique; "ISSUES: $($issues.Count)" }
+if ($issues.Count -eq 0) { "CLEAN: $($files.Count) files, $($headings.Count) entries" } else { $issues | Sort-Object -Unique; "ISSUES: $($issues.Count)"; exit 1 }
