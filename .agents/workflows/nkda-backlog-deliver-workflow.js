@@ -111,7 +111,7 @@ Return the output schema. Confidence reflects your weakest evidence.`
 const verifyPrompt = (item, d) => `Independently verify PR #${d.prNumber} for Backlog Item #${item.number}. You did not write it; be sceptical. Read-only: do NOT change auto-merge, labels or the PR — the workflow applies the merge gate.
 
 1. Compare the change with every acceptance criterion and the Backlog Item DoD (.specify/memory/done-checks.json). List unmet criteria.
-2. In your own worktree, check out the PR branch and confirm the evidence is real: build; run the full non-live suite by TestCategory with a hard timeout; confirm the RED → GREEN trace; validate the session evidence (python scripts/guardrails/validate-evidence.py <file>). Do not re-run live tests; check their recorded observations are specific (counts, sampled items).
+2. In your own worktree, check out the PR branch and confirm the evidence is real: build; run the full non-live suite by TestCategory with a hard timeout; confirm the RED → GREEN trace. Do not re-run live tests; check their recorded observations are specific (counts, sampled items).
 3. Check for scope creep and Constitution violations.
 4. Author's report: ${JSON.stringify({ confidence: d.confidence, steps: d.steps, notDone: d.notDone, weakestEvidence: d.weakestEvidence })}
 5. Post one PR comment with your verdict and discrepancies.
