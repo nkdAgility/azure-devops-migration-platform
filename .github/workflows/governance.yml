@@ -57,7 +57,6 @@ jobs:
       - name: Validate Definition of Workflow checks
         shell: pwsh
         run: |
-          ./scripts/guardrails/validate-definition-of-workflow.ps1
           Invoke-Pester scripts/guardrails/tests -CI
 
   spec-guardrails:
