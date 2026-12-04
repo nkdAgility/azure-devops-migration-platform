@@ -1,0 +1,793 @@
+[
+  {
+    "id": 228,
+    "title": "Adopt nkda-speckit and reconcile docs/specs into one product spec",
+    "type": null,
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 225,
+    "title": "Remove remaining nkdagility-preview references (CI, infra, dev setup, docs, rule text)",
+    "type": null,
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 224,
+    "title": "Nightly sweep of stale adpe2e- live-test projects",
+    "type": null,
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 223,
+    "title": "Connectivity and permission checks before a job runs, made by the agent (ADR-0021 Tier 1)",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 220,
+    "title": "Live end-to-end scenario: Object Model → REST migration on Azure DevOps Services",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 219,
+    "title": "Remaining net481 gaps from the inventory (polymorphic converters etc.)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 218,
+    "title": "Export embedded images and referenced paths from TFS",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 217,
+    "title": "Export work item comments from TFS",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 216,
+    "title": "WIQL selection and include/exclude filters on TFS export",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 215,
+    "title": "Inventory every #if !NET481 block and add the guard test",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 214,
+    "title": "Warn and time out jobs no connected agent can serve",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 213,
+    "title": "Show connected agents and capabilities in manage status and the TUI",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 212,
+    "title": "Restart the TFS agent with back-off and document TFS hosting requirements",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 211,
+    "title": "Reconcile tasks.md for specs batch 4 (remaining specs)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 210,
+    "title": "Reconcile tasks.md for specs batch 3 (next ~11 specs)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 209,
+    "title": "Reconcile tasks.md for specs batch 2 (next ~11 specs)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 208,
+    "title": "Reconcile tasks.md for specs batch 1 (first ~11 specs) and define the status line",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 207,
+    "title": "Operator-facing agent errors in TfsMigrationAgent (net481)",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 206,
+    "title": "Operator-facing agent errors in MigrationAgent (ADO, Simulated)",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 205,
+    "title": "Specific CLI usage errors and reviewed help text (T040, T041)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 204,
+    "title": "Actionable errors for malformed or incomplete migration config (T030)",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 203,
+    "title": "Publish the config schema with releases and reference it from config new",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 202,
+    "title": "Generate the operator config schema from options types, with a drift test",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 201,
+    "title": "Entra ID auth for ADO-hosted TeamFoundationServer endpoints (TfsMigrationAgent, net481)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 200,
+    "title": "Entra ID auth seam + Bearer for AzureDevOpsServices (MigrationAgent, net10)",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 191,
+    "title": "Git repository migration with work item mention linking held off",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 190,
+    "title": "Incremental re-sync of changed work items",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 189,
+    "title": "Work item type mapping with type-change history",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 177,
+    "title": "First stable (non-preview) release",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 176,
+    "title": "Move SystemTest-Live scenarios onto per-run projects",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:In progress",
+    "mapped": "Building",
+    "new": "Approved",
+    "missing": [
+      "no WKR is assigned to manage it"
+    ],
+    "removeTags": [
+      "needs-assessment",
+      "status:In progress"
+    ]
+  },
+  {
+    "id": 175,
+    "title": "Integration-test CI job with federated identity (no committed secrets)",
+    "type": "Product Backlog Item",
+    "old": "",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": []
+  },
+  {
+    "id": 174,
+    "title": "Implement or remove `manage login`",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 173,
+    "title": "Azure Blob package store (restore after the IPackageAccess refactor)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 172,
+    "title": "TFS-target import beyond work items (scope per Decision)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 171,
+    "title": "Restore TFS export features compiled out on net481",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 170,
+    "title": "Restart the TFS agent on crash and surface agent availability",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 168,
+    "title": "Enforce the DoD in CI",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 167,
+    "title": "Parent rollup: close-readiness for broken-down Backlog Items",
+    "type": "Product Backlog Item",
+    "old": "ready, status:Backlog",
+    "mapped": "Approved",
+    "new": "Approved",
+    "missing": [],
+    "removeTags": [
+      "ready",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 166,
+    "title": "nkda-completion-protocol skill and DoD skill update",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 165,
+    "title": "nkda-live-e2e-verify skill",
+    "type": "Product Backlog Item",
+    "old": "needs-assessment, status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "needs-assessment",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 164,
+    "title": "Work item bulk utilities: overwrite, bulk edit, and delete",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 163,
+    "title": "Pipeline migration (scope per Decision)",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 162,
+    "title": "Process and work item type definition migration",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 161,
+    "title": "Test plans, suites, configurations, and variables migration",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 160,
+    "title": "Shared queries migration",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 159,
+    "title": "Reconcile stale tasks.md checkboxes across all specs",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 158,
+    "title": "TFS as a target for Teams",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 157,
+    "title": "TFS team board settings",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 156,
+    "title": "Verify fidelity of external and hyperlink work item links",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 155,
+    "title": "Remap TFVC changeset and Git commit/PR links",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 153,
+    "title": "Complete attachment migration",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 152,
+    "title": "Complete batching cursor for large datasets",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 151,
+    "title": "Complete ID-map synchronisation",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 150,
+    "title": "Production-ready ADO work item import",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 149,
+    "title": "Separate the operator CLI reference from developer CLI internals",
+    "type": "Product Backlog Item",
+    "old": "ready, status:Backlog",
+    "mapped": "Approved",
+    "new": "Approved",
+    "missing": [],
+    "removeTags": [
+      "ready",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 148,
+    "title": "Ship through the chosen distribution channels",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 147,
+    "title": "Implement the CLI surface cleanup decision",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 146,
+    "title": "Actionable operator error messages for config and CLI misuse",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 145,
+    "title": "Publish the operator config JSON Schema for editor IntelliSense",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 144,
+    "title": "Five-minute Simulated quickstart",
+    "type": "Product Backlog Item",
+    "old": "ready, status:Backlog",
+    "mapped": "Approved",
+    "new": "Approved",
+    "missing": [],
+    "removeTags": [
+      "ready",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 143,
+    "title": "Rename the build zip from `MigrationTools-*` to the platform name",
+    "type": "Product Backlog Item",
+    "old": "ready, status:Backlog",
+    "mapped": "Approved",
+    "new": "Approved",
+    "missing": [],
+    "removeTags": [
+      "ready",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 142,
+    "title": "Live E2E harness: per-run project create, seed, assert, and run-scoped cleanup",
+    "type": "Product Backlog Item",
+    "old": "in-progress, status:In progress",
+    "mapped": "Building",
+    "new": "Approved",
+    "missing": [
+      "no WKR is assigned to manage it"
+    ],
+    "removeTags": [
+      "in-progress",
+      "status:In progress"
+    ]
+  },
+  {
+    "id": 141,
+    "title": "RequiresLiveEnvironment test condition and live preflight tests",
+    "type": "Product Backlog Item",
+    "old": "ready, status:Backlog",
+    "mapped": "Approved",
+    "new": "Approved",
+    "missing": [],
+    "removeTags": [
+      "ready",
+      "status:Backlog"
+    ]
+  },
+  {
+    "id": 140,
+    "title": "Entra ID (Bearer) authentication for Azure DevOps endpoints",
+    "type": "Product Backlog Item",
+    "old": "status:Backlog",
+    "mapped": "Proposed",
+    "new": "Proposed",
+    "missing": [],
+    "removeTags": [
+      "status:Backlog"
+    ]
+  }
+]

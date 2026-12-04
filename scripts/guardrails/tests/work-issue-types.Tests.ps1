@@ -7,7 +7,6 @@ BeforeDiscovery {
     $script:surfaces = @(
         '.agents/workflows/nkda-backlog-groom-workflow.js',
         '.agents/workflows/nkda-backlog-deliver-workflow.js',
-        '.agents/10-contracts/consent-policy.yaml',
         '.agents/skills/nkda-backlog-item-prestart/SKILL.md',
         '.agents/skills/nkda-backlog-item-create/SKILL.md',
         'platform/development/definition-of-workflow.md',

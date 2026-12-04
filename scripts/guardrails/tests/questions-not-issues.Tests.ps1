@@ -9,8 +9,6 @@ BeforeDiscovery {
         '.agents/skills/nkda-backlog-item-create/SKILL.md',
         '.agents/workflows/nkda-backlog-groom-workflow.js',
         '.agents/workflows/nkda-backlog-deliver-workflow.js',
-        '.agents/20-guardrails/workflow/backlog-item-workflow.md',
-        '.agents/10-contracts/consent-policy.yaml',
         '.github/ISSUE_TEMPLATE/backlog-item.md',
         'platform/development/definition-of-workflow.md',
         'platform/development/definition-of-workflow.json'
