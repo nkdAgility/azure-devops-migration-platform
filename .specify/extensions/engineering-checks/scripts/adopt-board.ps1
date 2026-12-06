@@ -10,7 +10,7 @@ if (-not (Test-Path $cfgPath)) {
     $c = Get-Content (Join-Path $PSScriptRoot '..\workflow\workflow.default.json') -Raw | ConvertFrom-Json -AsHashtable
     if ($Repo) { $c.board.repo = $Repo }
     $c | ConvertTo-Json -Depth 10 | Set-Content $cfgPath -Encoding utf8
-    "wrote $cfgPath as a draft from the template. Its states are this repo's own: rename, remove or add states for Martin to agree before going on. Only the four categories are required (at least one state in each; one in Completed, one in Removed). Check the order, the check-in cadence and WIP limits too."
+    "wrote $cfgPath as a draft from the template. Its states are this repo's own: rename, remove or add states for the operator to agree before going on. Only the four categories are required (at least one state in each; one in Completed, one in Removed). Check the order, the check-in cadence and WIP limits too."
 }
 $bad = @(Get-WorkflowConfigProblem (Get-Content $cfgPath -Raw | ConvertFrom-Json -AsHashtable | ForEach-Object { $_['order'] = if ($_.validatingBeforeMerge) { $_.orderBeforeMerge } else { $_.orderAfterMerge }; $_ }))
 if ($bad.Count) { $bad | ForEach-Object { Write-Error "workflow.json: $_" -ErrorAction Continue }; exit 1 }
@@ -33,7 +33,7 @@ foreach ($t in @($cfg.tags.expedite, $cfg.tags.blocked, 'class-c-approved', 'evi
 $nwo = if ($cfg.board['repo']) { $cfg.board.repo } else { (gh repo view --json nameWithOwner | ConvertFrom-Json).nameWithOwner }
 $owner, $name = $nwo -split '/'
 $have = @(gh api graphql -f query="{repository(owner:`"$owner`",name:`"$name`"){issueTypes(first:50){nodes{name}}}}" --jq '.data.repository.issueTypes.nodes[].name' 2>$null)
-$want = @('Product Backlog Item', 'Bug', 'Feedback') + $(if ($cfg.usesPackage) { 'Package' } else { @() })
+$want = @('Product Backlog Item', 'Bug', 'Feedback')
 $missing = @($want | Where-Object { $_ -notin $have })
 New-Item -ItemType Directory -Force .specify/adopt | Out-Null
 @{ missingTypes = $missing; otherTypes = @($have | Where-Object { $_ -notin $want }); missingStatuses = $missingStatus } | ConvertTo-Json | Set-Content .specify/adopt/board.json -Encoding utf8

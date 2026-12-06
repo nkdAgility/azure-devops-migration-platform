@@ -48,6 +48,11 @@ function Get-DirectToMainRefusal([string]$dir, [string[]]$pa) {
             $fromOrigin = @($parents | Select-Object -Skip 1 | Where-Object { git -C $dir merge-base --is-ancestor $_ "origin/$branch" 2>$null; $LASTEXITCODE -eq 0 })
             if ($fromOrigin.Count -eq $parents.Count - 1) { continue }
         }
+        # The files nkda-speckit syncs are control paths: a commit changing them goes to main only as the sync itself,
+        # whatever its kind (a worker once committed a one-line edit to them as 'chore' and nothing stopped it).
+        Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
+        $syncWhy = Get-SyncedChangeRefusal $dir $c (Get-SharedSource (Get-Content $cfgPath -Raw | ConvertFrom-Json -AsHashtable) $dir)
+        if ($syncWhy) { return $syncWhy }
         $subject = git -C $dir log -1 --format=%s $c
         $k = $kinds | Where-Object { $p = if ($_.prefix) { [string]$_.prefix } else { [string]$_.name }; $subject -match "^$([regex]::Escape($p))(\([^)]*\))?!?:" } | Select-Object -First 1
         if (-not $k) { return "commit $($c.Substring(0,8)) is not of a kind that may go to main directly ($(@($kinds | ForEach-Object { if ($_.prefix) { $_.prefix } else { $_.name } }) -join ', ')): $subject" }
@@ -85,6 +90,32 @@ if ($call.tool_name -match '^(Bash|PowerShell)$' -and "$($inputs.command)".Trim(
         $opCfg = Get-Content $opCfgPath -Raw | ConvertFrom-Json -AsHashtable
         Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
         $op = Get-OperatorOnlyMatch $opCfg "$($inputs.command)"
+        # An entry with allowWhenApproved lets `specify workflow resume <run>` through once board state holds the
+        # operator's approval for the gate that run is paused at (approve-wp: WP; the spec review gates: Spec).
+        if ($op -and $op.ContainsKey('allowWhenApproved') -and $op['allowWhenApproved'] -eq $true) {
+            $rm = [regex]::Match("$($inputs.command)", '\bspecify\s+workflow\s+resume\s+(?<run>[A-Za-z0-9_.-]+)')
+            $wtRoot = if ($opRoot) { $opRoot } else { $opDir }
+            $statePath = if ($rm.Success) { Join-Path $wtRoot ".specify/workflows/runs/$($rm.Groups['run'].Value)/state.json" } else { $null }
+            $curPath = Join-Path $wtRoot '.specify/items/current.json'
+            if ($statePath -and (Test-Path $statePath) -and (Test-Path $curPath)) {
+                $run = Get-Content $statePath -Raw | ConvertFrom-Json
+                $gateApproval = @{ 'approve-wp' = 'WP'; 'review-plan' = 'Spec'; 'review-spec' = 'Spec'; 'review-assessment' = 'Spec' }
+                $step = "$($run.current_step_id)"
+                $itemId = (Get-Content $curPath -Raw | ConvertFrom-Json).number
+                if ("$($run.status)" -notin 'completed', 'failed', 'aborted' -and $gateApproval.ContainsKey($step) -and $itemId) {
+                    # Board state lives in the main checkout (git common dir), found from the worktree the guard runs in.
+                    $ok = & (Get-Module Workflow) {
+                        param($root, $id, $name)
+                        $old = Get-Variable -Scope Script -Name StoreRoot -ValueOnly -ErrorAction SilentlyContinue; $script:StoreRoot = $root
+                        try {
+                            if ($name -eq 'Spec') { $sp = Get-StoredSpec $root $id; [bool]($sp -and $sp.approval -and "$($sp.approval['words'])".Trim().Length -ge 3) }
+                            else { $a = Get-StoredApproval $id $name; [bool]($a -and "$($a['words'])".Trim().Length -ge 3) }
+                        } finally { $script:StoreRoot = $old }
+                    } $wtRoot $itemId $gateApproval[$step]
+                    if ($ok) { $op = $null }
+                }
+            }
+        }
         if ($op) { [Console]::Error.WriteLine("guard: '$($op['name'])' is reserved for the operator$(if ($op['why']) { " ($($op['why']))" }). Give them the command to run."); exit 2 }
     }
 }
@@ -104,7 +135,7 @@ if ($call.tool_name -match 'Write|Edit' -and $text -match '\.specify[\\/]workflo
 #     - src/MigrationTools/**
 #   ---
 # An edit to a repo file that matches none of the paths, or a build, test or end-to-end command when the paths
-# include no product code (productPaths in .specify/memory/workflow.json), asks Martin. No current item, or a
+# include no product code (productPaths in .specify/memory/workflow.json), asks the operator. No current item, or a
 # record without paths, means no opinion. The workflow's own files (specs/, .specify/items, reviews, bugs) are allowed.
 function ConvertTo-GlobRegex([string]$Glob) {
     $g = $Glob.Trim().Replace('\', '/').TrimStart('/')
@@ -258,17 +289,70 @@ if ($isShell) {
         [Console]::Error.WriteLine('guard: a pull request is marked ready only through pr-ready.ps1, which checks it is complete first.')
         exit 2
     }
-    if ($segs | Where-Object { $_ -match '\bgh\s+pr\s+create\b' -and $_ -notmatch '(--draft|-d)\b' }) {
-        [Console]::Error.WriteLine('guard: a pull request is opened as a draft (gh pr create --draft) and marked ready through pr-ready.ps1.')
+    # One item, one pull request: it is opened only through open-pr.ps1, on the workflow's branch, as a draft, and
+    # only when the item has no open one elsewhere (a second PR was once opened by hand on a branch a brief named).
+    if (($segs | Where-Object { $_ -match '\bgh\s+pr\s+create\b' }) -or $cmd -match '\bcreatePullRequest\b' -or ($segs | Where-Object { $_ -match '\bgh\s+api\b' -and $_ -match '/pulls\s*(["'']|\s|$)' -and $_ -match '(-X\s*|--method[\s=]+)POST\b' })) {
+        [Console]::Error.WriteLine('guard: a pull request is opened only through open-pr.ps1, which opens it as a draft on the item''s own branch and refuses a second one for the item.')
         exit 2
     }
 }
+# The branch's pull request, read through REST (the GraphQL limit is shared with everything else gh does), and kept
+# for 5 minutes per branch in the worktree's git dir (nkda-guard-pr.json). Returns kind: 'none' (no branch or no GitHub
+# remote), 'ok' or 'cached' (with pr: number and draft, or $null for no open pull request), 'rate-limited' (with the
+# last answer read, whatever its age, or $null), or 'error'.
+function Get-PrCachePath([string]$Dir) {
+    $g = git -C $Dir rev-parse --absolute-git-dir 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $g) { return $null }
+    Join-Path $g 'nkda-guard-pr.json'
+}
+function Read-PrCache([string]$Dir, [string]$Branch) {
+    $p = Get-PrCachePath $Dir
+    if (-not $p -or -not (Test-Path $p)) { return $null }
+    try { $all = Get-Content $p -Raw | ConvertFrom-Json -AsHashtable; if ($all -and $all.ContainsKey($Branch)) { $all[$Branch] } else { $null } } catch { $null }
+}
+function Save-PrCache([string]$Dir, [string]$Branch, $Entry, [switch]$Unverified) {
+    $p = Get-PrCachePath $Dir
+    if (-not $p) { return }
+    $all = @{}
+    if (Test-Path $p) { try { $r = Get-Content $p -Raw | ConvertFrom-Json -AsHashtable; if ($r) { $all = $r } } catch { } }
+    $e = if ($Entry) { @{} + $Entry } else { @{ found = $null } }
+    if ($Unverified) { $e['unverified'] = $true; if (-not $e.ContainsKey('at')) { $e['at'] = $null } }
+    else { $e['at'] = (Get-Date).ToUniversalTime().ToString('o'); $e.Remove('unverified') }
+    $all[$Branch] = $e
+    try { $all | ConvertTo-Json -Depth 4 | Set-Content $p -Encoding utf8 } catch { }
+}
+function Get-BranchPr([string]$Dir, [switch]$Fresh) {
+    $branch = git -C $Dir symbolic-ref --short -q HEAD 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $branch) { return @{ kind = 'none' } }
+    $cached = Read-PrCache $Dir $branch
+    if (-not $Fresh -and $cached -and -not $cached['unverified'] -and $cached['at'] -and ([datetime]::UtcNow - ([datetime]$cached['at']).ToUniversalTime()).TotalMinutes -lt 5) {
+        return @{ kind = 'cached'; branch = $branch; cached = $cached; pr = $(if ($cached['found']) { @{ number = $cached['number']; draft = [bool]$cached['draft'] } } else { $null }) }
+    }
+    Push-Location $Dir
+    try { $all = gh api -X GET 'repos/{owner}/{repo}/pulls' -f state=open -f per_page=100 2>&1; $code = $LASTEXITCODE } finally { Pop-Location }
+    # Only stdout is JSON; gh's error text is kept for the checks below when it fails.
+    $out = ($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "`n"
+    if ($code -ne 0) {
+        $err = ($all | ForEach-Object { "$_" }) -join ' '
+        # No GitHub remote at all, or not a repo: there is no pull request to mark draft.
+        if ($err -match '(?i)no git remotes|none of the git remotes|not a git repository') { return @{ kind = 'none' } }
+        if ($err -match '(?i)rate limit|HTTP 429') { return @{ kind = 'rate-limited'; branch = $branch; cached = $cached } }
+        return @{ kind = 'error'; error = $err }
+    }
+    $pulls = try { @($out | ConvertFrom-Json) } catch { return @{ kind = 'error'; error = "unreadable answer from GitHub: $out" } }
+    $mine = @($pulls | Where-Object { $_ -and $_.head -and "$($_.head.ref)" -eq $branch }) | Select-Object -First 1
+    $pr = if ($mine) { @{ number = $mine.number; draft = [bool]$mine.draft } } else { $null }
+    Save-PrCache $Dir $branch @{ found = [bool]$pr; number = $(if ($pr) { $pr.number } else { $null }); draft = $(if ($pr) { $pr.draft } else { $null }) }
+    @{ kind = 'ok'; branch = $branch; pr = $pr }
+}
+
 $writePattern = '(?i)\b(Set-Content|Add-Content|Out-File|Copy-Item|Move-Item|Remove-Item|New-Item|Rename-Item|Clear-Content|tee|cp|mv|rm|touch|truncate)\b|\bsed\s+-i|(?<![0-9&=-])>(?!\s*\$?null\b|&)|\bgit\b(\s+-\S+(\s+[^\s-]\S*)?)*\s+(add|commit|mv|rm|checkout|switch|reset|restore|merge|rebase|cherry-pick|revert|stash|apply|am|pull)\b|\bdotnet\s+(format|new|add)\b|\bnpm\s+(install|i|ci)\b'
 $writes = ($call.tool_name -match '^(Write|Edit|MultiEdit|NotebookEdit)$') -or ($isShell -and $cmd -match $writePattern)
 if ($writes) {
     # The branch being edited is the one the write lands in. A shell command that only writes files elsewhere (temp
     # files, say) leaves this branch's pull request alone; git, dotnet and npm commands change the repo they run in.
-    $repoCmd = $isShell -and $cmd -match '(?i)\bgit\b|\bdotnet\s+(format|new|add)\b|\bnpm\s+(install|i|ci)\b|\bsed\s+-i'
+    # A git command that only reads (git status, git worktree list) does not make the command one that changes this repo (#145).
+    $repoCmd = $isShell -and $cmd -match '(?i)\bgit\s+(commit|push|merge|rebase|reset|cherry-pick|revert|am|apply|checkout|switch|restore|rm|mv|stash|pull|add|clean|worktree\s+(add|remove|move|prune))\b|\bdotnet\s+(format|new|add)\b|\bnpm\s+(install|i|ci)\b|\bsed\s+-i'
     $shellTargets = if ($isShell -and -not $repoCmd) { @(Get-ShellWriteTargets $cmd | Where-Object { $_ }) } else { @() }
     $dir = if ($inputs.file_path) { Split-Path ([string]$inputs.file_path) -Parent } elseif ($inputs.notebook_path) { Split-Path ([string]$inputs.notebook_path) -Parent } else { "$($call.cwd)" }
     if ($shellTargets.Count) {
@@ -292,29 +376,52 @@ if ($writes) {
     if ($inRepo) {
         Push-Location $dir
         try {
-            # gh 2.106 writes a hint to stderr after `gh pr view` on an open pull request: only stdout is JSON, and gh's
-            # error text is kept for the check below when it fails.
-            $all = gh pr view --json number,isDraft,state 2>&1
-            $out = ($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "`n"
-            if ($LASTEXITCODE -ne 0) { $out = ($all | ForEach-Object { "$_" }) -join ' ' }
-            if ($LASTEXITCODE -ne 0) {
-                # No pull request, or no GitHub remote at all: nothing to mark draft.
-                if ("$out" -notmatch '(?i)no (open )?pull requests? found|no git remotes|none of the git remotes|not a git repository') {
-                    [Console]::Error.WriteLine("guard: could not check whether this branch has a pull request ready for review ($out); blocking the edit.")
-                    exit 2
-                }
-            } else {
-                $pr = "$out" | ConvertFrom-Json
-                if ($pr.state -eq 'OPEN' -and -not $pr.isDraft) {
-                    gh pr ready $pr.number --undo 2>&1 | Out-Null
-                    if ($LASTEXITCODE -ne 0) {
-                        [Console]::Error.WriteLine("guard: PR #$($pr.number) is ready for review and could not be marked draft; blocking the edit.")
-                        exit 2
-                    }
-                    [Console]::Error.WriteLine("guard: PR #$($pr.number) marked draft before this edit; mark it ready only through pr-ready.ps1.")
+            $look = Get-BranchPr '.'
+            if ($look.kind -eq 'error') {
+                [Console]::Error.WriteLine("guard: could not check whether this branch has a pull request ready for review ($($look.error)); blocking the edit.")
+                exit 2
+            }
+            if ($look.kind -eq 'rate-limited') {
+                # A rate limit is not a guard failure: the edit goes through on the state last read. If that was ready, or
+                # nothing was ever read, the branch's next push is blocked until the state can be read again.
+                $c = $look.cached
+                if (-not $c -or $null -eq $c['found'] -or ($c['found'] -and -not $c['draft'])) {
+                    Save-PrCache '.' $look.branch $c -Unverified
+                    [Console]::Error.WriteLine("guard: GitHub's rate limit stops the pull request check; this local edit goes through, and git push is blocked until the pull request's state can be read again.")
                 }
             }
+            elseif ($look.pr -and -not $look.pr.draft) {
+                gh pr ready $look.pr.number --undo 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    [Console]::Error.WriteLine("guard: PR #$($look.pr.number) is ready for review and could not be marked draft; blocking the edit.")
+                    exit 2
+                }
+                Save-PrCache '.' $look.branch @{ found = $true; number = $look.pr.number; draft = $true }
+                [Console]::Error.WriteLine("guard: PR #$($look.pr.number) marked draft before this edit; mark it ready only through pr-ready.ps1.")
+            }
         } finally { Pop-Location }
+    }
+}
+
+# A push after an edit the rate limit let through unchecked waits until the pull request's state can be read again:
+# a ready pull request is marked draft first, as the edit would have done.
+if ($isShell -and $cmd -match '(?i)\bgit\b(\s+-\S+(\s+[^\s-]\S*)?)*\s+push\b' -and "$($call.cwd)" -and (Test-Path "$($call.cwd)")) {
+    $pdir = "$($call.cwd)"
+    $pbranch = git -C $pdir symbolic-ref --short -q HEAD 2>$null
+    $pc = if ($LASTEXITCODE -eq 0 -and $pbranch) { Read-PrCache $pdir $pbranch } else { $null }
+    if ($pc -and $pc['unverified']) {
+        $look = Get-BranchPr $pdir -Fresh
+        if ($look.kind -in 'rate-limited', 'error') {
+            [Console]::Error.WriteLine("guard: this branch was edited while GitHub's rate limit hid its pull request's state, and the state still cannot be read$(if ($look.kind -eq 'error') { " ($($look.error))" }); the push is blocked until it can.")
+            exit 2
+        }
+        if ($look.pr -and -not $look.pr.draft) {
+            Push-Location $pdir
+            try { gh pr ready $look.pr.number --undo 2>&1 | Out-Null; $undone = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+            if (-not $undone) { [Console]::Error.WriteLine("guard: PR #$($look.pr.number) is ready for review and could not be marked draft; blocking the push."); exit 2 }
+            Save-PrCache $pdir $look.branch @{ found = $true; number = $look.pr.number; draft = $true }
+            [Console]::Error.WriteLine("guard: PR #$($look.pr.number) marked draft before this push; mark it ready only through pr-ready.ps1.")
+        }
     }
 }
 
@@ -375,26 +482,50 @@ if ($scopeRoot -and (Test-Path (Join-Path $scopeRoot '.specify/memory/workflow.j
             # The states that may change product code are the repo's own: each is flagged "editsCode" in its workflow.json.
             if (-not (Test-StateFlag $wcfg $state 'editsCode')) {
                 $codeStates = @($wcfg.states | Where-Object { $_.ContainsKey('editsCode') -and $_.editsCode } | ForEach-Object { $_.name }) -join ', '
-                [Console]::Error.WriteLine("guard: $($productTargets[0]) is product code, and #$itemId is in $state. Product code is changed only in $($codeStates): through Refining, Martin's approval of the spec, and the Ready gate.")
+                [Console]::Error.WriteLine("guard: $($productTargets[0]) is product code, and #$itemId is in $state. Product code is changed only in $($codeStates): through Refining, the operator's approval of the spec, and the Ready gate.")
                 exit 2
             }
             if (@($gItem.tags) -contains 'spec-reconcile-required') {
-                [Console]::Error.WriteLine("guard: $($productTargets[0]) is product code, and #$itemId is tagged spec-reconcile-required. Revise the spec and get Martin's approval of the new version first; then clear the tag with set-blocked.ps1 -Clear.")
+                [Console]::Error.WriteLine("guard: $($productTargets[0]) is product code, and #$itemId is tagged spec-reconcile-required. Revise the spec and get the operator's approval of the new version first; then clear the tag with set-blocked.ps1 -Clear.")
                 exit 2
             }
         }
     }
 }
 
+# The files nkda-speckit syncs into a repo (.specify/extensions/** and the skills generated from them) are control
+# paths: only the nkda-speckit sync (sync-to-repo.ps1) changes them. An edit here is lost at the next sync, or drifts.
+if ($scopeRoot -and (Test-Path (Join-Path $scopeRoot '.specify/memory/workflow.json'))) {
+    $syncTargets = if ($call.tool_name -match '^(Write|Edit|MultiEdit|NotebookEdit)$') { @(if ($inputs.file_path) { [string]$inputs.file_path } elseif ($inputs.notebook_path) { [string]$inputs.notebook_path }) } elseif ($isShell) { @(Get-ShellWriteTargets $cmd) } else { @() }
+    $syncRoot = [IO.Path]::GetFullPath($scopeRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    Import-Module (Join-Path $PSScriptRoot '..\workflow\Workflow.psm1') -Force
+    foreach ($t in $syncTargets) {
+        if (-not $t) { continue }
+        $full = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($t)) { $t } else { Join-Path "$($call.cwd)" $t }))
+        if (-not $full.StartsWith($syncRoot, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $rel = $full.Substring($syncRoot.Length).Replace('\', '/')
+        if (Test-IsSyncedPath $rel) {
+            [Console]::Error.WriteLine("guard: $rel is a file nkda-speckit syncs into this repo; only the nkda-speckit sync changes it. Raise the change with nkda-speckit instead.")
+            exit 2
+        }
+    }
+}
+
 if ($scope) {
-    $outside = "This is outside the Purpose of #$($scope.id): $($scope.purpose) (paths: $($scope.paths -join ', '))."
-    $how = " If the agreed spec needs it, add it to paths: in $($scope.wkr) and ask Martin to approve; otherwise record it on the item as a proposed follow-up."
+    $outside ="This is outside the Purpose of #$($scope.id): $($scope.purpose) (paths: $($scope.paths -join ', '))."
+    $how = " If the agreed spec needs it, add it to paths: in $($scope.wkr) and ask the operator to approve; otherwise record it on the item as a proposed follow-up."
     $targets = @()
     if ($call.tool_name -match '^(Write|Edit|MultiEdit|NotebookEdit)$') { $targets = @(if ($inputs.file_path) { [string]$inputs.file_path } elseif ($inputs.notebook_path) { [string]$inputs.notebook_path }) }
     elseif ($isShell) { $targets = @(Get-ShellWriteTargets $cmd) }
     $rootFull = [IO.Path]::GetFullPath($scopeRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     $restore = "#$($scope.id)'s record is kept on its issue and there is no local copy here, so its scope cannot be checked. Run .specify/extensions/engineering-checks/scripts/restore-item-docs.ps1 first."
-    $buildCmd = '(?i)\bdotnet\s+(build|test|run|publish|pack)\b|\bmsbuild\b|\bproof\.ps1\b|\bInvoke-MigrationE2E\.ps1\b|\bInvoke-Pester\b|\bnpm\s+(run|test)\b|\bBuild\.ps1\b'
+    # The common build and test commands, and the repo's own (buildCommands in its workflow.json: a list of patterns).
+    $buildCmd = '(?i)\bdotnet\s+(build|test|run|publish|pack)\b|\bmsbuild\b|\bInvoke-Pester\b|\bnpm\s+(run|test)\b|\bBuild\.ps1\b'
+    $wfPath = Join-Path $scopeRoot '.specify/memory/workflow.json'
+    if (Test-Path $wfPath) {
+        $ownBuild = try { $bw = Get-Content $wfPath -Raw | ConvertFrom-Json; if ($bw.PSObject.Properties['buildCommands']) { @($bw.buildCommands | Where-Object { $_ -is [string] -and $_.Trim() }) } else { @() } } catch { @() }
+        foreach ($b in $ownBuild) { $buildCmd += "|(?:$b)" }
+    }
     if ($scope.missing -and $isShell -and $cmd -match $buildCmd) { Write-Ask $restore }
     foreach ($target in $targets) {
         if (-not $target) { continue }
