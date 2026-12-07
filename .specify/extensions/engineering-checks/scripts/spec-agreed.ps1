@@ -49,7 +49,7 @@ elseif (-not $stored) {
     $m = [regex]::Matches($text, '(?m)^Spec presented:[ \t]*(?<p>\S+)[ \t]+sha256[ \t]+(?<h>[0-9a-f]{64})[ \t]*$') | Select-Object -Last 1
     if ($m) { $shownPath = $m.Groups['p'].Value; $shownHash = $m.Groups['h'].Value }
 }
-if (-not $shownHash) { Write-Error "#$id records no presented spec version, so the approval cannot be bound to what the operator saw."; exit 1 }
+if (-not $shownHash) { Write-Error "#$id records no presented spec version, so the approval cannot be bound to what the operator saw. Record the spec he was shown with present-spec.ps1 -Path <spec file> -Id $id, then run this again."; exit 1 }
 $found = Resolve-SpecPath '.' $shownPath
 if (-not $found) { Write-Error "The working spec $shownPath is missing."; exit 1 }
 $path = [IO.Path]::GetRelativePath((Get-Location), $found).Replace('\', '/')
