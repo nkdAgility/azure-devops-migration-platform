@@ -1,0 +1,155 @@
+schema_version: "1.0"
+workflow:
+  id: "nkda-bug"
+  name: "nkda Bug: approved to closed"
+  version: "0.1.0"
+  author: "nkdAgility"
+  description: >-
+    One Bug from Approved to Closed. The engine hosts the flow: every move is a
+    shell check, every piece of judgement is one agent call, and the operator
+    decides only at gates.
+
+requires:
+  speckit_version: ">=0.15.1"
+
+inputs:
+  issue:
+    type: string
+    required: true
+    prompt: "Issue number of the approved Bug"
+  integration:
+    type: string
+    default: "auto"
+  # Gate verdicts, given on `specify workflow resume -i name=approve`.
+  names_verdict:
+    type: string
+    default: ""
+  accept_verdict:
+    type: string
+    default: ""
+
+steps:
+  # 1. Agent, while the item is still Approved (no slot held): find the cause, write a test that fails on main, and
+  #    record cause, fix plan and any permanent name. The simple policy needs these before Building.
+  - id: assess
+    command: speckit.bug.assess
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "#{{ inputs.issue }}"
+
+  # 3. Check: the named repro test fails on main, and the item records cause, fix and names.
+  - id: repro
+    type: shell
+    output_format: json
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-check.ps1 -Id {{ inputs.issue }} -Check repro"
+
+  # 4. Gate, only when the fix adds a permanent name: the operator approves the exact names shown.
+  - id: names
+    type: if
+    condition: "{{ steps.repro.output.data.permanentNames }}"
+    then:
+      - id: present-names
+        type: shell
+        run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-present.ps1 -Id {{ inputs.issue }} -What names"
+      - id: approve-names
+        type: gate
+        verdict_input: names_verdict
+        message: "#{{ inputs.issue }} adds permanent names. Approve them as shown?"
+        show_file: ".specify/gates/{{ inputs.issue }}-names.md"
+        options: [approve, reject]
+        on_reject: abort
+      - id: record-names
+        type: shell
+        run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-record.ps1 -Id {{ inputs.issue }} -Gate names -Verdict {{ steps.approve-names.output.choice }}"
+
+  # 4b. Stop here if the assessment is incomplete or the test does not fail on main.
+  - id: repro-ok
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-check.ps1 -Id {{ inputs.issue }} -Check repro -Strict"
+
+  # 4c. Start: the Approved -> Building policy (slot free, cause, fix and failing test recorded) moves it.
+  - id: start
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-start.ps1 -Id {{ inputs.issue }} -To Building"
+
+  # 5. Agent fixes; shell checks; repeat with the failures until they pass (at most three rounds).
+  - id: build
+    type: do-while
+    max_iterations: 3
+    condition: "{{ not steps.done-checks.output.data.ok }}"
+    steps:
+      - id: fix
+        command: speckit.bug.fix
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "#{{ inputs.issue }} {{ steps.done-checks.output.data.failures | default('') }}"
+      - id: done-checks
+        type: shell
+        output_format: json
+        timeout: 1800
+        run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-check.ps1 -Id {{ inputs.issue }} -Check done"
+
+  # 6. Stop if the checks still fail: the run fails here and resumes once fixed, never a silent pass.
+  - id: done
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-check.ps1 -Id {{ inputs.issue }} -Check done -Strict"
+
+  # 7. Open the pull request and wait for CI.
+  - id: pr
+    type: shell
+    timeout: 3600
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-pr.ps1 -Id {{ inputs.issue }}"
+
+  # 8. Blind review: a separate agent reads only the diff, the brief and the repo rules.
+  - id: review
+    type: prompt
+    integration: "{{ inputs.integration }}"
+    prompt: "Blind-review the pull request for #{{ inputs.issue }} as the blind-reviewer agent. Write the findings file for this diff's hash."
+
+  - id: review-clean
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/findings-check.ps1 -Id {{ inputs.issue }} -Kind diff"
+
+  # 8b. Building -> Validating, through its policy (done checks, PR with CI passing, clean blind review).
+  - id: to-validating
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/advance.ps1 -Id {{ inputs.issue }} -To Validating -Reason \"workflow run: checks, CI and blind review passed\""
+
+  # 9. Validating: e2e proof and the merge bar, then merge.
+  - id: validate
+    type: shell
+    timeout: 3600
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-check.ps1 -Id {{ inputs.issue }} -Check validate -Strict"
+
+  - id: merge
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/merge.ps1"
+
+  # 9b. Validating -> Accepting, through its policy (e2e proof, merge bar, merged).
+  - id: to-accepting
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/advance.ps1 -Id {{ inputs.issue }} -To Accepting -Reason \"workflow run: validated and merged\""
+
+  # 9c. Agent: write the 'Outcome:' line and the retro note the Closed policy needs.
+  - id: retro
+    command: speckit.engineering-checks.retro
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "#{{ inputs.issue }}"
+
+  # 10. Gate: the operator accepts the result. A reject goes back to Building with his reason.
+  - id: present-result
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-present.ps1 -Id {{ inputs.issue }} -What result"
+
+  - id: accept
+    type: gate
+    verdict_input: accept_verdict
+    message: "#{{ inputs.issue }} is merged. Accept the result?"
+    show_file: ".specify/gates/{{ inputs.issue }}-result.md"
+    options: [accept, reject]
+    on_reject: abort
+
+  - id: close
+    type: shell
+    run: "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/wf-record.ps1 -Id {{ inputs.issue }} -Gate accept -Verdict {{ steps.accept.output.choice }} -Close"
