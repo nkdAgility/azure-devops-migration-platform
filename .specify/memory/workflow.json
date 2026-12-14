@@ -1,5 +1,5 @@
 {
-  "sharedCommit": "a255efa28f565ecb0a1aff6b281563529390f70c",
+  "sharedCommit": "0d74a65d803daf95ea883907c00ab32c083362cc",
   "docsRoot": "docs/specs",
   "$comment": "ADMP's Definition of Workflow settings, copied from the nkda-speckit engineering template. WIP limits and stuckAfterMinutes are placeholders until Martin sets them.",
   "validatingBeforeMerge": false,
