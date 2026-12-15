@@ -61,7 +61,8 @@
   },
   "permissions": {
     "allow": [
-      "PowerShell(pwsh *.specify/extensions/engineering-checks/scripts/merge.ps1*)"
+      "PowerShell(pwsh *.specify/extensions/engineering-checks/scripts/merge.ps1*)",
+      "PowerShell(pwsh *.specify/extensions/engineering-checks/scripts/wake.ps1*)"
     ]
   }
 }
