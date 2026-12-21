@@ -70,3 +70,9 @@ test_results.txt
 # Spec Kit downloaded catalog caches (machine-local; .specify/.gitignore is CLI-managed)
 .specify/extensions/.cache/
 .specify/presets/.cache/
+
+# nkda-speckit: Spec Kit writes workflow skills during runs; they are never committed.
+/.*/skills/speckit-*/
+!/.*/skills/speckit-agent-evidence-*/
+!/.*/skills/speckit-workflow-gates-*/
+# end nkda-speckit
