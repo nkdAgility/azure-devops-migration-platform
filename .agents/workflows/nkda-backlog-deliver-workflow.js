@@ -18,12 +18,12 @@ const opts = (args && typeof args === 'object') ? args : {}
 if (!opts.runId || typeof opts.runId !== 'string')
   throw new Error('args.runId is required: a value unique to this invocation (e.g. "20261015T1530"). It names live-test resources, so it must never be reused.')
 const RUN = opts.runId.replace(/[^A-Za-z0-9-]/g, '').toLowerCase()
-// Until #176 moves live scenarios to per-run projects, the live suite shares fixed projects, so live
-// runs are serialised (one slot). Pass isolatedLive=true only once per-run projects exist.
+// Live runs lease pool projects through .specify/memory/proof.ps1. Slots run one at a time unless
+// isolatedLive=true is passed.
 const SLOTS = opts.isolatedLive ? Math.max(1, Math.min(opts.slots ?? 3, 4)) : 1
 const MAX = opts.maxItems ?? 6
 const DRY = !!opts.dryRun
-log(`Run ${RUN}; slots: ${SLOTS}${opts.isolatedLive ? '' : ' (serialised: live tests share fixed projects until #176)'}; max items: ${MAX}${DRY ? '; DRY RUN' : ''}`)
+log(`Run ${RUN}; slots: ${SLOTS}${opts.isolatedLive ? '' : ' (serialised; pass isolatedLive=true for parallel slots)'}; max items: ${MAX}${DRY ? '; DRY RUN' : ''}`)
 
 const SELECT_SCHEMA = {
   type: 'object',

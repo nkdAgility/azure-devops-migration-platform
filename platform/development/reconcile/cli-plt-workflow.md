@@ -150,7 +150,7 @@ land in the same change or after it (open Q1).
 | 3 | Status ratified, ADR-0034 | drop | status/date banned (format §3) | - |
 | 5,7 | Purpose; adopted from Migration Tools PR #3221 | drop | history | - |
 | 13-14 | Source/target orgs, "Target state" | correct | pending: "Shared with Migration Tools" | R-PLT-010 |
-| 15 | Legacy adomt orgs current | correct | pending: delete row; but HEAD scenarios still use it (`scenarios/SystemTest-Live-*.json`) | R-PLT-010 / Q1 |
+| 15 | Legacy preview organisation current | correct | done: row and scenarios removed (#225) | R-PLT-010 / Q1 |
 | 17 | Only listed orgs | keep | | R-PLT-010 |
 | 21 | Entra token accepted where PAT is | keep | MAIN:154 comment, MAIN:158-160 | R-PLT-011 |
 | 25-26 | CI OIDC shared test app; local `az login` | keep | MAIN:138-145; `infra/test-env` exists | R-PLT-011 |

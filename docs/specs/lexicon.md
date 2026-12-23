@@ -49,7 +49,6 @@ prefix: ALL
   - **In code:** `JobMetrics`, `JobMetricsStore`
 - **Job Task:** one planned module and phase step within a job.
 - **Lease:** an agent's claim on a job, held until the job reaches a terminal event.
-- **Pool project**: an `amte2e-pool-NN` project in the adomt orgs. A live run takes one by lease from the shared e2e harness.
 - **Lifecycle:** the owner of state transitions: initialisation, seeding, rebuild and checkpoint progression.
 - **Live run:** a system test run against real Azure DevOps or TFS organisations, tagged `SystemTest_Live`.
 - **Maintainer:** the accountable human for the repository, named in `.github/CODEOWNERS`.
@@ -71,6 +70,7 @@ prefix: ALL
   - **In code:** `ActivePackageState`
 - **Phase:** one step of a migration run, selected by the job kind: Inventory, Dependencies, Prepare, Export or Import.
   - **In code:** `JobKind`, `Job.Kind`
+- **Pool project:** an `amte2e-pool-NN` project in the adomt orgs. A live run takes one by lease from the shared e2e harness.
 - **Prepare:** runs connectivity and permission checks against source and target before import.
 - **Processor:** the executor of an ordered unit of work, such as one revision.
 - **Provider:** supplies values, flags or capabilities on demand without owning workflow.
