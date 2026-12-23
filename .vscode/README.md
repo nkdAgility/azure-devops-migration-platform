@@ -75,8 +75,8 @@ This directory contains VS Code launch configurations to easily run and test the
 3. **Add environment variables** - Add `env` section:
    ```json
    "env": {
-       "AZDEVOPS_SYSTEM_TEST_ORG": "https://dev.azure.com/yourorg",
-       "AZDEVOPS_SYSTEM_TEST_PAT": "your-token"
+       "ADO_ORG_URL": "https://dev.azure.com/yourorg",
+       "ADO_TOKEN": "your-token"
    }
    ```
 
@@ -91,7 +91,7 @@ The configurations automatically build the required projects before running. Ava
 
 ## Tips
 
-- **System Tests**: For system test configurations, set environment variables in your system or add them to the `env` section of the launch configuration
+- **Live end-to-end tests**: These are not run from launch configurations. Run `pwsh -NoProfile -File .specify/memory/proof.ps1`, which runs the shared end-to-end scenarios against the test organisations (see `docs/live-system-testing-guide.md`)
 - **Config Files**: Create test configuration files (e.g., `test-migration.json`) in the workspace root for easier testing
 - **Breakpoints**: Set breakpoints in your code and use `stopAtEntry: true` to pause at the start of execution
 - **Output Directories**: Use relative paths like `./test-output` to avoid cluttering your workspace

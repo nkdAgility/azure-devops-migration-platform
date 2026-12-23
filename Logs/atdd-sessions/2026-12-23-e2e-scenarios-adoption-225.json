@@ -1,0 +1,89 @@
+{
+  "session_id": "2026-12-23-e2e-scenarios-adoption-225",
+  "started_at": "2026-12-23T00:00:00Z",
+  "completed_at": "2026-12-23T11:11:24Z",
+  "requirement": "Complete adoption of the shared e2e scenarios: remove ADMP's own live scenario files, live tests and system-test setup tied to nkdagility-preview and static projects; real-system testing goes through .specify/memory/proof.ps1 and the shared harness.",
+  "change_class": "B",
+  "activity": "agent",
+  "files_changed": [
+    ".github/workflows/main.yml",
+    ".vscode/launch.json",
+    ".vscode/README.md",
+    "docs/architecture.md",
+    "docs/cli-guide.md",
+    "docs/configuration-reference.md",
+    "docs/live-system-testing-guide.md",
+    "docs/specs/platform/rules-testing.md",
+    "infra/test-env/Setup-TestEnvironment.ps1",
+    "Logs/atdd-sessions/2026-12-23-e2e-scenarios-adoption-225.json",
+    "scenarios/manual/export.json",
+    "scenarios/manual/import.json",
+    "scenarios/manual/organisations.json",
+    "scenarios/SystemTest-Live-Dependencies-AzureDevOps-SingleProject.json",
+    "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-InlineComments.json",
+    "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-NoFilterScopes.json",
+    "scenarios/SystemTest-Live-Export-AzureDevOps-WorkItems-SingleProject.json",
+    "scenarios/SystemTest-Live-Export-TFS-WorkItems-SingleProject.json",
+    "scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture-FieldMissing.json",
+    "scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture.json",
+    "scenarios/SystemTest-Live-Import-TFS-WorkItems-Fixture.json",
+    "scenarios/SystemTest-Live-Inventory-AzureDevOps-MultiOrg.json",
+    "scenarios/SystemTest-Live-Inventory-AzureDevOps-MultiProject.json",
+    "scenarios/SystemTest-Live-Inventory-AzureDevOps-SingleProject.json",
+    "scenarios/SystemTest-Live-Inventory-TFS-WindowsAuth.json",
+    "scenarios/SystemTest-Live-Migrate-AzureDevOps-Complete.json",
+    "scenarios/SystemTest-Live-Migrate-TFS-AzureDevOps-Complete.json",
+    "scenarios/testdata/catalogue.json",
+    "scenarios/testdata/nkdagility-preview-migrationTest5.zip",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Cli/TfsExport/TfsExportProgressVisibilityTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/AdoPackageBoundaryIntegrationTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/MigrationExportCommandTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/PrepareCommandTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/Commands/QueueCommandTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/SystemTests/SystemTestCiExecutionTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/SystemTests/SystemTestLocalExecutionTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestBase.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestConfiguration.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestContext.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestContextTests.cs",
+    "tests/DevOpsMigrationPlatform.CLI.Migration.Tests/TestUtilities/SystemTestErrorMessages.cs",
+    "tests/DevOpsMigrationPlatform.Testing.Dsl/SystemTests/InventoryCliRunner.cs",
+    "tests/DevOpsMigrationPlatform.Testing.Dsl/SystemTests/KnownTestProjects.cs",
+    "tests/DevOpsMigrationPlatform.Testing.Dsl/SystemTests/SystemTestEnvironment.cs",
+    "tests/DevOpsMigrationPlatform.TfsMigrationAgent.Tests/TfsJobAgentWorkerTests.cs"
+  ],
+  "suites": [
+    {
+      "suite": "UnitTests",
+      "run": true,
+      "passed": 1240,
+      "failed": 0
+    },
+    {
+      "suite": "DomainTests",
+      "run": true,
+      "passed": 41,
+      "failed": 0
+    },
+    {
+      "suite": "IntegrationTests",
+      "run": true,
+      "passed": 671,
+      "failed": 0
+    },
+    {
+      "suite": "SystemTest_Simulated",
+      "run": true,
+      "passed": 49,
+      "failed": 0
+    },
+    {
+      "suite": "SystemTest_Live",
+      "run": false,
+      "passed": 0,
+      "failed": 0,
+      "not_run_reason": "Live migration proof runs through .specify/memory/proof.ps1 (shared e2e scenarios on leased pool projects)."
+    }
+  ],
+  "outcome": "SUCCESS"
+}

@@ -6,6 +6,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace DevOpsMigrationPlatform.CLI.Migration.Tests.Cli.TfsExport;
 
 [TestClass]
+[TestCategory("SystemTest")]
+[TestCategory("SystemTest_Simulated")]
 public sealed class TfsExportProgressVisibilityTests
 {
     /// <summary>
@@ -13,8 +15,8 @@ public sealed class TfsExportProgressVisibilityTests
     /// Uses the Simulated source connector so the export runs to completion locally
     /// without a live TFS server. Verifies the CLI output surface (exit code, progress
     /// counters, success confirmation) that would be produced identically for a TFS export.
-    /// The TFS-specific connectivity path is separately covered by live system tests that
-    /// require the AZDEVOPS_SYSTEM_TEST_ORG environment variable.
+    /// The TFS-specific connectivity path is covered by the shared end-to-end
+    /// scenarios run through .specify/memory/proof.ps1.
     /// </summary>
     [TestCategory("SystemTest")]
     [TestCategory("SystemTest_Simulated")]
