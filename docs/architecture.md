@@ -89,7 +89,7 @@ The TFS Object Model only runs on .NET Framework, so the platform has **two agen
 - TFS → Files (export, `Target` omitted) runs on the TFS agent.
 - Files → ADO (import, no TFS source) runs on the modern agent.
 - A single config with a TFS source **and** an ADO target demands `{TeamFoundationServer, AzureDevOps}`, which no agent advertises — the job is re-queued indefinitely. Until cross-agent routing exists, run TFS → ADO as two jobs: an Export config without `Target`, then an Import config against the same package without a TFS `Source`.
-- A target typed `TeamFoundationServer` whose URL is an Azure DevOps organisation uses the TFS Object Model against ADO (see `scenarios/SystemTest-Live-Import-TFS-WorkItems-Fixture.json`).
+- A target typed `TeamFoundationServer` whose URL is an Azure DevOps organisation uses the TFS Object Model against ADO.
 
 **net481 feature gaps.** Shared code contains `#if !NET481` blocks that currently remove behaviour on the TFS agent, contrary to ADR-0018: WorkItems export skips comments, include/exclude filters and WIQL selection; embedded images and referenced-path tracking are skipped; Nodes, Identities and Teams import are skipped; TFS board settings use `TfsNullBoardAdapter`. These are tracked as backlog items, not accepted design.
 

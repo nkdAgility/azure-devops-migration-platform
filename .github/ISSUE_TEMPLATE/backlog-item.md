@@ -48,8 +48,7 @@ labels: ["needs-assessment"]
        - REST -> REST: scenarios/<file>.json
        - Object Model -> REST: scenarios/<file>.json
      At done, the completion report adds one line for each path:
-       Live E2E (REST -> REST): run adpe2e-<issue>-<slot>, scenarios/<file>.json, passed; target inspected: <what was checked>
-       Live E2E (Object Model -> REST): run adpe2e-<issue>-<slot>, scenarios/<file>.json, passed; target inspected: <what was checked> -->
+       Live E2E: Prove real migrations with `.specify/memory/proof.ps1`; scenario <name>, passed; target inspected: <what was checked> -->
 
 ---
 

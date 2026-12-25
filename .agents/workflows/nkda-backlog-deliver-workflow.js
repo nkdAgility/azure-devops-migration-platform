@@ -18,12 +18,12 @@ const opts = (args && typeof args === 'object') ? args : {}
 if (!opts.runId || typeof opts.runId !== 'string')
   throw new Error('args.runId is required: a value unique to this invocation (e.g. "20261015T1530"). It names live-test resources, so it must never be reused.')
 const RUN = opts.runId.replace(/[^A-Za-z0-9-]/g, '').toLowerCase()
-// Until #176 moves live scenarios to per-run projects, the live suite shares fixed projects, so live
-// runs are serialised (one slot). Pass isolatedLive=true only once per-run projects exist.
+// Live runs lease pool projects through .specify/memory/proof.ps1. Slots run one at a time unless
+// isolatedLive=true is passed.
 const SLOTS = opts.isolatedLive ? Math.max(1, Math.min(opts.slots ?? 3, 4)) : 1
 const MAX = opts.maxItems ?? 6
 const DRY = !!opts.dryRun
-log(`Run ${RUN}; slots: ${SLOTS}${opts.isolatedLive ? '' : ' (serialised: live tests share fixed projects until #176)'}; max items: ${MAX}${DRY ? '; DRY RUN' : ''}`)
+log(`Run ${RUN}; slots: ${SLOTS}${opts.isolatedLive ? '' : ' (serialised; pass isolatedLive=true for parallel slots)'}; max items: ${MAX}${DRY ? '; DRY RUN' : ''}`)
 
 const SELECT_SCHEMA = {
   type: 'object',
@@ -98,12 +98,12 @@ Authorisation: standing authorisation "backlog-automation" (.specify/memory/work
 1. Re-check eligibility NOW, immediately before doing anything: ${ELIGIBILITY} If any rule fails, stop with outcome=not-ready.
 2. Claim: gh issue edit ${item.number} --add-assignee @me --add-label in-progress. Remove in-progress when you finish, whatever the outcome.
 3. Branch backlog/${item.number}-<short-slug> from up-to-date origin/main.
-4. Live environment per docs/specs/platform/rules-testing.md: Entra token used as the PAT (AZDEVOPS_SYSTEM_TEST_PAT, and SOURCE_PAT/TARGET_PAT for per-run copies), set for your test processes only and never printed or written; organisations and run id ${runId}. Preflight first; on failure stop with outcome=blocked ("live environment unavailable"). Per-run scenario copies must have every endpoint rewritten and the resolved config validated before running.
+4. Prove real migrations with `.specify/memory/proof.ps1`.
 5. Implement test-first per .specify/memory/workflow.json (RED → GREEN → REFACTOR). Follow the repo routing (CLAUDE.md).${DRY ? '\n   DRY RUN: do NOT implement. Stop after step 4, clean up, and return outcome=blocked with summary "dry run".' : ''}
 6. If a question needs Martin's answer: never raise an issue for it. Add the blocked tag (the item keeps its state), clean up, and return outcome=blocked with the question in questionsForMartin, to be asked in chat.
 7. Run the done checks (.specify/memory/done-checks.json), every step, recording evidence per step. Run every test command with a hard timeout. Write the session evidence file (definition-of-done.md §9).
 8. Commit (end messages with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"), push, and open the PR with the template filled in (completion report §B), "Closes #${item.number}", ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". If any step failed or is blocked, open it as a DRAFT and return outcome=pr-draft. Never enable auto-merge yourself.
-9. Clean up (step 6): only adpe2e-${runId}-* resources, your storage folder, scratch files and stray processes.
+9. Clean up (step 6): your storage folder, scratch files and stray processes.
 10. Comment on #${item.number} with the PR link and your confidence.
 
 Return the output schema. Confidence reflects your weakest evidence.`
@@ -143,7 +143,7 @@ const runItem = async (item, index) => {
     return { ...d, verify: v, autoMerge: allow ? 'enabled' : 'disabled' }
   } catch (err) {
     log(`❌ #${item.number}: ${err?.message ?? err}`)
-    return { issue: item.number, outcome: 'failed', summary: `workflow error: ${err?.message ?? err} — check for and clean up adpe2e-${runId}-* resources and the in-progress label` }
+    return { issue: item.number, outcome: 'failed', summary: `workflow error: ${err?.message ?? err} — check for and clean up the in-progress label` }
   }
 }
 

@@ -70,6 +70,7 @@ prefix: ALL
   - **In code:** `ActivePackageState`
 - **Phase:** one step of a migration run, selected by the job kind: Inventory, Dependencies, Prepare, Export or Import.
   - **In code:** `JobKind`, `Job.Kind`
+- **Pool project:** an `amte2e-pool-NN` project in the adomt orgs. A live run takes one by lease from the shared e2e harness.
 - **Prepare:** runs connectivity and permission checks against source and target before import.
 - **Processor:** the executor of an ordered unit of work, such as one revision.
 - **Provider:** supplies values, flags or capabilities on demand without owning workflow.

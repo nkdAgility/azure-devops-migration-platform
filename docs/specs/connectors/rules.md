@@ -102,7 +102,7 @@ Each public connector method is exercised by a test, and each AzureDevOpsService
 
 - **Why:** either error makes the whole import invalid.
 - **Applies to:** system:connectors
-- **Checked by:** `test:QueueCommandTests.Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson`
+- **Checked by:** review
 - **Source:** review
 - **See:** R-AGT-025
 - **Forbidden:** catch-and-return or log-only handling of a blocking error in a connector.

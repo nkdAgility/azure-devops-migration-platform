@@ -86,10 +86,10 @@ Each test has a timeout and each test session a ceiling, set in runsettings, and
 
 ### R-PLT-018: Live runs touch only the listed organisations
 
-Live runs touch only `https://dev.azure.com/nkdagility-adomt-source`, `https://dev.azure.com/nkdagility-adomt-target` (both shared with Migration Tools) and `https://dev.azure.com/nkdagility-preview`, which the checked-in `SystemTest-Live-*` scenarios use.
+Live runs touch only `https://dev.azure.com/nkdagility-adomt-source` and `https://dev.azure.com/nkdagility-adomt-target`, both shared with Migration Tools.
 
 - **Why:** a fixed allow-list stops a run reaching a customer or personal organisation.
-- **Applies to:** `tests/**`, `scenarios/SystemTest-Live-*.json`
+- **Applies to:** `tests/**`, `.specify/memory/proof.ps1`
 - **Checked by:** review
 
 ### R-PLT-019: Live runs authenticate with an Entra token
@@ -100,30 +100,30 @@ Live runs pass an Entra ID access token for resource `499b84ac-1321-427f-aa17-26
 - **Applies to:** `.github/workflows/main.yml`, `tests/**`
 - **Checked by:** review
 
-### R-PLT-020: Live settings come from the environment and the token stays in the process
+### R-PLT-020: The live token comes from the environment and stays in the process
 
-Live tests read the organisation from `AZDEVOPS_SYSTEM_TEST_ORG` and the token from `AZDEVOPS_SYSTEM_TEST_PAT`, and each CLI run gets its own `DEVOPS_MIGRATION_TEST_STORAGE` folder; the token is set only on the test process, masked in CI, fetched fresh per run and never written to a file, log, issue or report.
+Live tests read the token from `LIVE_RUN_TOKEN` in CI or from `az login` locally; the token is set only on the test process, masked in CI, fetched fresh per run and never written to a file, log, issue or report.
 
 - **Why:** the token grants write access to the organisations.
-- **Applies to:** `tests/DevOpsMigrationPlatform.Testing.Dsl/**`, `.github/workflows/main.yml`
-- **Checked by:** `test:SystemTestLocalExecutionTests.MissingEnvVars_FailIfNotConfigured_ThrowsWithClearMessage`, `test:SystemTestCiExecutionTests.CiExecution_LiveExecution_PatNotInConnectivityOutput`
-
-### R-PLT-021: Live runs on fixed projects run one at a time
-
-The checked-in live tests use fixed shared projects in `nkdagility-preview`, so only one live run executes at a time.
-
-- **Why:** two runs on the same projects corrupt each other's results.
-- **Applies to:** `tests/**`, `scenarios/SystemTest-Live-*.json`
+- **Applies to:** `tests/**`, `.github/workflows/main.yml`
 - **Checked by:** review
 
-### R-PLT-022: Live runs create and delete only their own objects
+### R-PLT-021: Real-system migrations run through the shared harness
 
-A run creates or deletes only objects whose names start with `adpe2e-`, in the listed organisations, and deletes only its own run's objects; a sweep of `adpe2e-*` objects older than 24 hours runs only from Martin or the nightly job.
+Real-system migrations run only through `.specify/memory/proof.ps1`, which runs the shared e2e scenarios from `nkdAgility/azure-devops-migration-e2e-scenarios` with the `admp` adapter; ADMP keeps no live scenario files and no fixed test projects of its own, and a new scenario is added in the shared repository.
 
-- **Why:** two repositories share the organisations, and neither may destroy the other's objects.
-- **Applies to:** `tests/**`, `.github/workflows/**`
+- **Why:** one shared set of scenarios proves ADMP and Migration Tools against the same expectations.
+- **Applies to:** `tests/**`, `scenarios/**`, `.specify/memory/proof.ps1`
 - **Checked by:** review
-- **Forbidden:** touching any `amte2e-` object.
+
+### R-PLT-022: Live runs use leased pool projects only
+
+ADMP never creates or deletes a project in the listed organisations; a live run uses pool projects (`amte2e-pool-NN`) only while the shared harness holds their lease, and gives them back.
+
+- **Why:** two repositories share the organisations and the pool, and neither may disturb the other's runs.
+- **Applies to:** `tests/**`, `.github/workflows/**`, `.specify/memory/proof.ps1`
+- **Checked by:** review
+- **Forbidden:** creating or deleting a project; touching a pool project without holding its lease.
 
 ### R-PLT-023: A live run passes only on verified target state
 

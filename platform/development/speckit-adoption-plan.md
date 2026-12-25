@@ -209,7 +209,7 @@ Each step is one work package with its own branch and PR (ADR-0034). The steps r
 because each depends on the one before.
 
 1. **Freeze and drain.**
-   - Finish or park this repo's in-flight workers (including the nkdagility-preview work, #142 and
+   - Finish or park this repo's in-flight workers (including the preview-organisation removal work, #142 and
      #176) before the board changes underneath them.
    - Record what is parked.
 2. **Install (step 0 of the adoption guide).**
