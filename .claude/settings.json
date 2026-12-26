@@ -41,6 +41,16 @@
           }
         ],
         "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|mcp__.*"
+      },
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Agent|Task|Workflow|AskUserQuestion|ExitPlanMode|SendMessage|SendUserFile|PushNotification|RemoteTrigger|CronCreate|mcp__.*",
+        "hooks": [
+          {
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.specify/extensions/workflow-gates/scripts/arch_gate.py\" PreToolUse",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -89,6 +99,15 @@
             "timeout": 35
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.specify/extensions/workflow-gates/scripts/arch_gate.py\" Stop",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -100,6 +119,15 @@
             "__speckit_event__": true,
             "type": "command",
             "timeout": 35
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.specify/extensions/workflow-gates/scripts/arch_gate.py\" UserPromptSubmit",
+            "timeout": 30,
+            "type": "command"
           }
         ]
       }
