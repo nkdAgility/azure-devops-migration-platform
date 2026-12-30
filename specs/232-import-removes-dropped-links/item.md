@@ -50,61 +50,46 @@ WKR: WKR-232
 ### Step 1: a migrator's imported work item loses a link the source removed
 - Shows: the target work item's Links tab (Azure DevOps or TFS) and `GetExistingRelationsAsync` on the Simulated target, after `devopsmigration import`.
 - Abstractions: `IWorkItemTarget.ApplyRevisionAsync` gains `removedLinks`, and `IIdMapStore` gains `Get/SetAppliedLinkKeysAsync`.
-- Agent: `WorkItemResolutionProcessor` diffs the recorded keys against the current ones and saves the new set before the cursor moves.
+- Export: the Azure DevOps and TFS exporters write `RemovedLinks`.
+- Agent: `WorkItemResolutionProcessor` removes the named links import added and saves the new record before the cursor moves.
 - Connectors: the Simulated, Azure DevOps and TFS targets remove the named links in the same save.
 - Package store: the SQLite `applied_links` table.
 - CLI / control plane: not needed: no new command, option or coordination. Import already drives this path.
 
 ## Cause
-
-The import seam has no way to remove a link, and import keeps no record of which links it added. So no target can tell a link the source dropped from one it never had. All three targets only add: Azure DevOps emits only `add`, the Simulated target does not track links, and the TFS target only appends to `WorkItem.Links`.
+Cause: export writes only the links each revision added, so the package never says a link was removed, and import has no way to remove one.
 
 ## Proposed fix
+Fix: export writes each revision's removed links as `RemovedLinks`, and import removes those of them it added, on all three connectors.
 
-As ADR-0037 (Accepted) decides:
-1. `IWorkItemTarget.ApplyRevisionAsync` takes `WorkItemRelations removedLinks`, before the cancellation token.
-2. `IIdMapStore` gets `GetAppliedLinkKeysAsync(sourceId)` and `SetAppliedLinkKeysAsync(sourceId, keys)`. The SQLite store keeps them in an `applied_links` table and replaces the set in one transaction.
-3. `WorkItemResolutionProcessor` builds the current keys from the revision's mapped links, removes the recorded keys that are no longer current, and records the current set after the save and before the cursor moves.
-4. Each target removes the named links in the same save, before any adds:
-   - Azure DevOps: `remove` on `/relations/{index}`, highest index first.
-   - TFS: removes the matching `Links` entries.
-   - Simulated: tracks links per item and removes them.
-
-Tests come first:
-- link removed;
-- link removed then re-added;
-- child re-parented from P1 to P2;
-- predecessor/successor link removed.
-
-The end-to-end checks are:
-- a Simulated import that drops a Related link;
-- a live Azure DevOps import of a child re-parented from P1 to P2.
+The full fix, its tests and its end-to-end checks are in `assessment.md`, under Proposed Remediation.
 
 ## End-to-end scenarios
 - Work-item import, Simulated target: a source item whose revision 2 drops a Related link imports with the link absent after revision 2.
 - Work-item import, Azure DevOps target (live): a child re-parented from P1 to P2 ends with only the P2 parent link.
 
 ## Rubber duck
-Import replays source revisions in order. Each revision saves fields and links in one save on the target. Today it only adds links, so a link the source dropped stays on the target, and a re-parented child keeps its old parent link, or the new parent link is rejected. The fix records, per source item, the keys of the links import applied. At each revision it removes the recorded keys that are no longer in the revision's current set, in the same save and before the adds, and then records the new set.
+Export compares each revision with the one before it. It writes the links the revision added, and now also the links it removed. Import replays the revisions in order: at each one it removes the named links that import itself added, then adds the new ones, in one save. It records what it added and forgets what it removed. An edit that leaves the links alone names no links, so nothing is removed.
 
 Gaps the explanation showed:
-1. A store written before this change holds no keys, so a resumed old import removes nothing for links added earlier. That is acceptable: it is no worse than today. Recorded under Out.
-2. Hierarchy across two items: the child's revision drops P1 and adds P2 in one save. The parent side follows on its own revisions.
-3. TFS behaviour is not verified live. It is covered by a unit test of the link matching only.
+1. A package exported before this change names no removed links, so import removes nothing from it. It must be exported again.
+2. A parent can list a child before the child's own move. The parent's link waits for that move.
+3. TFS removal is covered by a test of the link matching, not by a run against a TFS server.
 
 ## Permanent names
+- `RemovedLinks` (in `revision.json` and on `WorkItemRevision`): the links the previous revision had and this one does not.
 - `applied_links` (SQLite table in the id-map store): holds the link keys import applied per source item. It is in the package-side store, so resume reads it (R-CON-005).
 - Link key format `<kind>|<type>|<target>` (for example `R|System.LinkTypes.Related|202`): this is stored data, so changing it later means a migration.
 
 ## Architecture check
 - R-CON-001: kept. Source and target meet only through the package; the keys are in the package-side store.
 - R-CON-005: kept. The keys are written before the cursor moves.
-- R-CON-006: the seam changes on `IWorkItemTarget` and `IIdMapStore`. Settled by ADR-0037, which Martin accepted.
+- R-CON-006: `IWorkItemTarget.ApplyRevisionAsync` returns the links it added, and the package gains `RemovedLinks`. ADR-0037 needs revising for both: architecture request 1.
 - R-CON-007: kept. The failing tests already exist on the branch.
 - R-CON-010: kept. All three connectors implement it.
 - R-AGT-029: this is the rule the item fixes.
 
-Open findings: 0
+Open findings: 1
 
 ## Questions
 None open.

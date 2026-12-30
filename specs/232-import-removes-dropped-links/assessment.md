@@ -47,8 +47,8 @@ The end-to-end checks are:
 ## Assumptions
 - Import replays each item's revisions in order. Validated: `WorkItemResolutionProcessor` applies revisions in order and moves the cursor only after each save.
 - Each exporter has the previous revision's links when it writes a revision. Validated: both already compare with it to leave out unchanged links.
-- `WorkItem.Links` entries can be removed before `Save()`. `LinkCollection.Remove` is part of the TFS client API. Not run against a TFS server.
-- Azure DevOps accepts `remove` on `/relations/{index}` in the same patch as adds. Validated live on 2026-12-30.
+- `WorkItem.Links` entries can be removed before `Save()`. Not validated: there is no TFS server to run it on; `LinkCollection.Remove` is part of the TFS client API.
+- Azure DevOps accepts `remove` on `/relations/{index}` in the same patch as adds. Validated: the live imports of 2026-12-30 did it.
 
 ## Open Questions
 None.
