@@ -129,8 +129,9 @@ Slice reached: Step 1 is true through `src/DevOpsMigrationPlatform.Infrastructur
 - Live Azure DevOps import (a local workitems-relink scenario in the shared harness): re-parent, late-edited new parent, dropped Related, dropped then restored Related, and dropped predecessor. The late-edited parent first stopped the import with TF201036; it passes with the one-parent rule. A child linked from its parent's side, then moved, also ends with only its new parent.
 - admp-checks: connector coverage, test tags and architecture each report 0 open findings (.specify/reviews/admp-*.md).
 
-Confidence: 88%
+Confidence: 20%
 Reasons:
+- The blind review of 5c9f26f9 found that import removes links the source still has after an edit that leaves the links alone. The live package confirms it. The spec is being revised; the results above do not cover that case.
 - Simulated, Azure DevOps (patch-building) and the processor diff are each proved by unit tests at the seam.
 - The TFS removal is implemented but has no test: the Object Model needs a live server.
 - The live Azure DevOps import passed on the test organisations: all 13 items ended with exactly the source's links, and Azure DevOps recorded the removal on each of the 6 items that dropped one.
