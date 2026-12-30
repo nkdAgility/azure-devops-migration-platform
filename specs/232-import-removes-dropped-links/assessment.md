@@ -19,6 +19,8 @@ As ADR-0037 (Accepted) decides:
    - Azure DevOps: `remove` on `/relations/{index}`, highest index first.
    - TFS: removes the matching `Links` entries.
    - Simulated: tracks links per item and removes them.
+5. A parent's link to a child that import has already given another parent is left out, and the child's own revision makes the move. Reason: Azure DevOps lists a moved child on its new parent's last revision, even one older than the move, and refuses a second parent (TF201036), which stopped the whole import in the live check.
+6. A link between two items is recorded for both of them, whichever item's revision added it, and dropped for both when either drops it. The `IIdMapStore` methods and the key format stay as they are. Reason: when a parent added the child, the child's own record lacked that parent, so the child's move to a new parent did not remove the old one.
 
 Tests come first:
 - link removed;

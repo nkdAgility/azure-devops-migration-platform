@@ -29,6 +29,24 @@ internal static class AppliedLinkKeys
         return keys;
     }
 
+    /// <summary>The key the item at the other end of <paramref name="link"/> has for it: a child's parent link is its parent's child link.</summary>
+    public static string OtherEnd(RelatedWorkItemLink link, int ownTargetId)
+    {
+        const string forward = "-Forward", reverse = "-Reverse";
+        var type = link.ArtifactLinkType;
+        if (type.EndsWith(forward, StringComparison.OrdinalIgnoreCase))
+            type = type.Substring(0, type.Length - forward.Length) + reverse;
+        else if (type.EndsWith(reverse, StringComparison.OrdinalIgnoreCase))
+            type = type.Substring(0, type.Length - reverse.Length) + forward;
+        return $"R|{type}|{ownTargetId}";
+    }
+
+    /// <summary>Whether the keys record a parent other than the target item <paramref name="parentTargetId"/>.</summary>
+    public static bool HasOtherParent(IEnumerable<string> keys, int? parentTargetId)
+        => ToRelations(keys).RelatedLinks.Any(l =>
+            string.Equals(l.ArtifactLinkType, "System.LinkTypes.Hierarchy-Reverse", StringComparison.OrdinalIgnoreCase)
+            && l.RelatedWorkItemId != parentTargetId);
+
     public static WorkItemRelations ToRelations(IEnumerable<string> keys)
     {
         var related = new List<RelatedWorkItemLink>();

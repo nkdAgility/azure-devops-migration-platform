@@ -93,9 +93,9 @@ Import uploads an attachment only when it has no recorded mapping, records the m
 
 ### B-AGT-079: Import removes links the source dropped
 
-Import records the keys of the links it applied to each item. At each revision it removes, in the same save and before any adds, the recorded links the revision no longer has, then records the revision's keys before the cursor moves. A link import did not add, and the provenance link, are never removed.
+Import records the keys of the links it applied to each item. At each revision it removes, in the same save and before any adds, the recorded links the revision no longer has, then records the revision's keys before the cursor moves. A link import did not add, and the provenance link, are never removed. A parent's link to a child that import has given another parent is left out: the child's own revision makes the move.
 
-- **Proven by:** `test:RevisionFolderProcessorTests.ProcessAsync_ExistingItem_RemovesLinksThatLeftTheSnapshot`, `test:RevisionFolderProcessorTests.ProcessAsync_NewItem_RecordsItsLinksButNotTheProvenanceMarker`
+- **Proven by:** `test:RevisionFolderProcessorTests.ProcessAsync_ExistingItem_RemovesLinksThatLeftTheSnapshot`, `test:RevisionFolderProcessorTests.ProcessAsync_ChildLink_WaitsWhileTheChildStillHasAnotherParent`, `test:RevisionFolderProcessorTests.ProcessAsync_NewItem_RecordsItsLinksButNotTheProvenanceMarker`
 - **Rules:** R-AGT-029
 - **Source:** ADR-0037
 

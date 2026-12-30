@@ -306,6 +306,158 @@ public class WorkItemResolutionProcessorTests
         CollectionAssert.AreEquivalent(new[] { "R|System.LinkTypes.Related|202" }, recorded!.ToArray());
     }
 
+    // ── ProcessAsync_ChildLink_WaitsWhileTheChildStillHasAnotherParent ────────
+
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    [TestMethod]
+    [DataRow("R|System.LinkTypes.Hierarchy-Reverse|55", 0, DisplayName = "Another parent is recorded: the child's own revision moves it")]
+    [DataRow("R|System.LinkTypes.Hierarchy-Reverse|77", 1, DisplayName = "This item is the recorded parent: the link stays")]
+    [DataRow("R|System.LinkTypes.Related|55", 1, DisplayName = "No parent is recorded: this item adds the link")]
+    public async Task ProcessAsync_ChildLink_WaitsWhileTheChildStillHasAnotherParent(string childKey, int expectedLinks)
+    {
+        // #232: Azure DevOps lists a moved child on its new parent's last revision, even when that revision is older
+        // than the move. Adding it then gives the child two parents, which Azure DevOps refuses (TF201036).
+        var json = """{"WorkItemId":1,"RevisionIndex":1,"Fields":[{"ReferenceName":"System.WorkItemType","Value":"User Story"}],"Attachments":[],"RelatedLinks":[{"ArtifactLinkType":"System.LinkTypes.Hierarchy-Forward","RelatedWorkItemId":2}],"ExternalLinks":[],"Hyperlinks":[],"EmbeddedImages":[]}""";
+        SetupRevisionJson(json);
+        SetupNoMapping();
+        SetupCursorWrites();
+        _mockIdMapStore.Setup(s => s.GetTargetWorkItemIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(77);
+        _mockIdMapStore.Setup(s => s.GetTargetWorkItemIdAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(202);
+        _mockIdMapStore.Setup(s => s.GetAppliedLinkKeysAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(new[] { childKey });
+        IReadOnlyCollection<string>? recorded = null;
+        _mockIdMapStore.Setup(s => s.SetAppliedLinkKeysAsync(1, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .Callback<int, IReadOnlyCollection<string>, CancellationToken>((_, keys, _) => recorded = keys)
+            .Returns(Task.CompletedTask);
+        _mockTarget.Setup(t => t.WorkItemExistsAsync(77, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        SetupResolutionStrategyNoOp();
+        IReadOnlyList<RelatedWorkItemLink>? added = null;
+        _mockTarget
+            .Setup(t => t.ApplyRevisionAsync(77, It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<WorkItemRelations>(), It.IsAny<CancellationToken>()))
+            .Callback<int, IReadOnlyList<WorkItemField>, IReadOnlyList<RelatedWorkItemLink>, IReadOnlyList<ExternalWorkItemLink>, IReadOnlyList<HyperlinkWorkItemLink>, IReadOnlyList<AttachmentUploadResult>, WorkItemRelations, CancellationToken>((_, _, links, _, _, _, _, _) => added = links)
+            .Returns(Task.CompletedTask);
+
+        var sut = CreateSut();
+        await sut.ImportRevisionAsync(Folder, null, _mockResolutionStrategy.Object, CancellationToken.None);
+
+        Assert.AreEqual(expectedLinks, added!.Count);
+        Assert.AreEqual(expectedLinks, recorded!.Count, "A link that waits is not recorded as applied.");
+    }
+
+    // ── ImportRevisions_SimulatedTarget_EndsWithTheLinksOfTheLastRevision ─────
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportRevisions_SimulatedTarget_EndsWithTheLinksOfTheLastRevision()
+    {
+        // #232 end to end: the real processor, ID map and Simulated target. Item 3 drops its Related link to item 1
+        // and moves from parent 1 to parent 2, whose earlier revision already lists it as a child.
+        static string Revision(int id, int index, params (string Type, int Id)[] links) =>
+            $$"""{"WorkItemId":{{id}},"RevisionIndex":{{index}},"Fields":[{"ReferenceName":"System.WorkItemType","Value":"Task"}],"Attachments":[],"RelatedLinks":[{{string.Join(",", links.Select(l => $$"""{"ArtifactLinkType":"System.LinkTypes.{{l.Type}}","RelatedWorkItemId":{{l.Id}}}"""))}}],"ExternalLinks":[],"Hyperlinks":[],"EmbeddedImages":[]}""";
+        var revisions = new[]
+        {
+            ("WorkItems/2024-01-01/00000638000000000001-1-0", Revision(1, 0)),
+            ("WorkItems/2024-01-01/00000638000000000002-2-0", Revision(2, 0)),
+            ("WorkItems/2024-01-01/00000638000000000003-3-0", Revision(3, 0, ("Hierarchy-Reverse", 1), ("Related", 1))),
+            ("WorkItems/2024-01-01/00000638000000000004-2-1", Revision(2, 1, ("Hierarchy-Forward", 3))),
+            ("WorkItems/2024-01-01/00000638000000000005-3-1", Revision(3, 1, ("Hierarchy-Reverse", 2))),
+        };
+        SetupCursorWrites();
+        _mockResolutionStrategy.Setup(s => s.ResolveSingleAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync((int?)null);
+        _mockResolutionStrategy.Setup(s => s.ProvenanceFor(It.IsAny<int>())).Returns(new ImportProvenance(Array.Empty<WorkItemField>(), Array.Empty<HyperlinkWorkItemLink>()));
+
+        var dbPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"idmap-232-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using var store = new DevOpsMigrationPlatform.Infrastructure.Agent.WorkItems.Identity.SqliteIdMapStore(dbPath);
+            await store.InitializeAsync(CancellationToken.None);
+            var target = new DevOpsMigrationPlatform.Infrastructure.Simulated.Import.SimulatedWorkItemTarget();
+            var sut = new WorkItemResolutionProcessor(
+                target, store, _mockCheckpointing.Object, _mockIdentityMapping.Object,
+                NullLogger<WorkItemResolutionProcessor>.Instance, "https://dev.azure.com/contoso", "Shop",
+                moduleExtensions: new[] { new CommentsWorkItemExtension(Options.Create(new CommentsExtensionOptions()), TestConnectorCapabilities.All) }, package: _mockPackage.Object, extensionStages: Array.Empty<WorkItemRevisionStage>());
+
+            foreach (var (folder, json) in revisions)
+            {
+                SetupPackageText($"{folder}/revision.json", json);
+                await sut.ImportRevisionAsync(folder, null, _mockResolutionStrategy.Object, CancellationToken.None);
+            }
+
+            var secondParent = await store.GetTargetWorkItemIdAsync(2, CancellationToken.None);
+            var child = await store.GetTargetWorkItemIdAsync(3, CancellationToken.None);
+            var childLink = (await target.GetExistingRelationsAsync(child!.Value, CancellationToken.None)).RelatedLinks.Single();
+            Assert.AreEqual("System.LinkTypes.Hierarchy-Reverse", childLink.ArtifactLinkType);
+            Assert.AreEqual(secondParent, childLink.RelatedWorkItemId);
+            Assert.AreEqual(0, (await target.GetExistingRelationsAsync(secondParent!.Value, CancellationToken.None)).RelatedLinks.Count,
+                "The parent does not claim the child while it still has its first parent.");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            System.IO.File.Delete(dbPath);
+        }
+    }
+
+    // ── ImportRevisions_ParentAddedTheChild_ChildMoveRemovesTheOldParent ──────
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task ImportRevisions_ParentAddedTheChild_ChildMoveRemovesTheOldParent()
+    {
+        // #232: item 3 is imported before its first parent, so parent 1's revision adds the link. When item 3 then
+        // moves to parent 2, its own save must still remove parent 1, or Azure DevOps refuses the second parent.
+        static string Revision(int id, int index, string links) =>
+            $$"""{"WorkItemId":{{id}},"RevisionIndex":{{index}},"Fields":[{"ReferenceName":"System.WorkItemType","Value":"Task"}],"Attachments":[],"RelatedLinks":[{{links}}],"ExternalLinks":[],"Hyperlinks":[],"EmbeddedImages":[]}""";
+        var revisions = new[]
+        {
+            ("WorkItems/2024-01-01/00000638000000000001-3-0", Revision(3, 0, "")),
+            ("WorkItems/2024-01-01/00000638000000000002-1-0", Revision(1, 0, """{"ArtifactLinkType":"System.LinkTypes.Hierarchy-Forward","RelatedWorkItemId":3}""")),
+            ("WorkItems/2024-01-01/00000638000000000003-2-0", Revision(2, 0, "")),
+            ("WorkItems/2024-01-01/00000638000000000004-3-1", Revision(3, 1, """{"ArtifactLinkType":"System.LinkTypes.Hierarchy-Reverse","RelatedWorkItemId":2}""")),
+        };
+        SetupCursorWrites();
+        _mockResolutionStrategy.Setup(s => s.ResolveSingleAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync((int?)null);
+        _mockResolutionStrategy.Setup(s => s.ProvenanceFor(It.IsAny<int>())).Returns(new ImportProvenance(Array.Empty<WorkItemField>(), Array.Empty<HyperlinkWorkItemLink>()));
+        var nextTargetId = 100;
+        _mockTarget.Setup(t => t.CreateFromRevisionAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<PendingAttachment>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new ImportedWorkItemResult { TargetWorkItemId = ++nextTargetId });
+        _mockTarget.Setup(t => t.WorkItemExistsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        WorkItemRelations? removed = null;
+        _mockTarget
+            .Setup(t => t.ApplyRevisionAsync(101, It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<WorkItemRelations>(), It.IsAny<CancellationToken>()))
+            .Callback<int, IReadOnlyList<WorkItemField>, IReadOnlyList<RelatedWorkItemLink>, IReadOnlyList<ExternalWorkItemLink>, IReadOnlyList<HyperlinkWorkItemLink>, IReadOnlyList<AttachmentUploadResult>, WorkItemRelations, CancellationToken>((_, _, _, _, _, _, links, _) => removed = links)
+            .Returns(Task.CompletedTask);
+
+        var dbPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"idmap-232-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using var store = new DevOpsMigrationPlatform.Infrastructure.Agent.WorkItems.Identity.SqliteIdMapStore(dbPath);
+            await store.InitializeAsync(CancellationToken.None);
+            var sut = new WorkItemResolutionProcessor(
+                _mockTarget.Object, store, _mockCheckpointing.Object, _mockIdentityMapping.Object,
+                NullLogger<WorkItemResolutionProcessor>.Instance, "https://dev.azure.com/contoso", "Shop",
+                moduleExtensions: new[] { new CommentsWorkItemExtension(Options.Create(new CommentsExtensionOptions()), TestConnectorCapabilities.All) },
+                package: _mockPackage.Object, extensionStages: Array.Empty<WorkItemRevisionStage>());
+
+            foreach (var (folder, json) in revisions)
+            {
+                SetupPackageText($"{folder}/revision.json", json);
+                await sut.ImportRevisionAsync(folder, null, _mockResolutionStrategy.Object, CancellationToken.None);
+            }
+
+            var link = removed!.RelatedLinks.Single();
+            Assert.AreEqual("System.LinkTypes.Hierarchy-Reverse", link.ArtifactLinkType);
+            Assert.AreEqual(102, link.RelatedWorkItemId);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            System.IO.File.Delete(dbPath);
+        }
+    }
+
     // ── ProcessAsync_NewItem_RecordsItsLinksButNotTheProvenanceMarker ─────────
 
     [TestCategory("CodeTest")]

@@ -122,17 +122,18 @@ Slice reached: Step 1 is true through `src/DevOpsMigrationPlatform.Infrastructur
 - CLI / control plane: not needed: no new command or coordination.
 
 ## Output done evidence
-- Agent test project: 1336 passed, 0 failed (net10.0).
+- Agent test project: 1342 passed, 0 failed (net10.0).
 - Simulated test project: 83 passed, 0 failed. It includes link removed, link removed then re-added, and child re-parented from P1 to P2.
 - `SqliteIdMapStoreTests.AppliedLinkKeys_RoundTrip_ReplacesThePreviousSet` passes: the keys survive a reopen.
 - `RevisionFolderProcessorTests`: a link that left the snapshot is passed as removed, and the provenance hyperlink is never recorded.
+- Live Azure DevOps import (a local workitems-relink scenario in the shared harness): re-parent, late-edited new parent, dropped Related, dropped then restored Related, and dropped predecessor. The late-edited parent first stopped the import with TF201036; it passes with the one-parent rule. A child linked from its parent's side, then moved, also ends with only its new parent.
 - admp-checks: connector coverage, test tags and architecture each report 0 open findings (.specify/reviews/admp-*.md).
 
-Confidence: 86%
+Confidence: 88%
 Reasons:
 - Simulated, Azure DevOps (patch-building) and the processor diff are each proved by unit tests at the seam.
 - The TFS removal is implemented but has no test: the Object Model needs a live server.
-- The live Azure DevOps end-to-end re-parent has not been run yet.
+- The live Azure DevOps import passed on the test organisations: all 13 items ended with exactly the source's links, and Azure DevOps recorded the removal on each of the 6 items that dropped one.
 
 ## Docs updated
 - agent: `docs/specs/agent/behaviour-workitems.md`: Import removes links the source dropped
