@@ -116,6 +116,63 @@ function Get-EvidenceItem($Item, $Adapter, [string]$Root = '.') {
     if ($p) { $p } else { $Item }
 }
 
+# A parent has one spec, covering every item under it, and the operator approves it once: its items never have specs of
+# their own. Why this spec may not be written or shown for the item, or $null: the item has a parent, or it is a parent
+# and an unfinished item under it is not named (#n) in the spec's text.
+function Get-OneSpecProblem($Config, $Adapter, $Id, [string]$SpecText) {
+    $item = & $Adapter.GetItem $Id
+    if (-not ($item -is [System.Collections.IDictionary])) { return $null }
+    if ($item.Contains('parent') -and $item['parent']) { return "#$Id is part of #$($item['parent']), whose one spec covers every item under it: put this in #$($item['parent'])'s spec" }
+    if (-not $PSBoundParameters.ContainsKey('SpecText') -or -not (Test-IsParent $item)) { return $null }
+    $missing = @(foreach ($c in @($item.children)) { if ($SpecText -notmatch "#$c\b") { $k = & $Adapter.GetItem $c; if (-not $k -or -not (Test-IsFinished $Config "$($k.state)")) { "#$c" } } })
+    if ($missing.Count) { "#$Id's spec covers every item under it, and it does not name $($missing -join ', ')" } else { $null }
+}
+# Whether the item is a parent or an item of one: its small spec changes are shown to the operator once, after the last package.
+function Test-InBatch($Adapter, $Id) {
+    $i = & $Adapter.GetItem $Id
+    $i -is [System.Collections.IDictionary] -and (($i.Contains('parent') -and [bool]$i['parent']) -or (Test-IsParent $i))
+}
+# Whether the app last said Auto-fix is on for this pull request, in this checkout's chats: the answer of its own Auto-fix
+# or pull request status tool, or the event it sends while it watches one. $null when no transcript is here.
+function Test-AutoFixOn([string]$Root = '.', [string]$Repo, [int]$Number) {
+    $dirs = if ($env:NKDA_TRANSCRIPT_DIR) { @($env:NKDA_TRANSCRIPT_DIR) } else {
+        $top = git -C $Root rev-parse --show-toplevel 2>$null
+        $mangled = ([IO.Path]::GetFullPath($(if ($top) { $top } else { $Root }))) -replace '[:\\/.]', '-'
+        @(Get-ChildItem $HOME -Directory -Force -Filter '.*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName "projects/$mangled" })
+    }
+    $files = @($dirs | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Filter *.jsonl -File })
+    if (-not $files.Count) { return $null }
+    $on = $false; $at = ''
+    $name = [regex]::Escape("$Repo#$Number") + '\b'
+    foreach ($f in $files) {
+        $ids = [Collections.Generic.HashSet[string]]::new()
+        foreach ($l in [IO.File]::ReadLines($f.FullName)) {
+            $isCall = $l.Contains('mcp__ccd_pr__'); $isEvent = $l.Contains('<ci-monitor-event>')
+            if (-not $isCall -and -not $isEvent -and -not ($ids.Count -and $l.Contains('tool_result'))) { continue }
+            try { $e = $l | ConvertFrom-Json -Depth 99 -DateKind String } catch { continue }
+            $when = if ($e.PSObject.Properties['timestamp']) { "$($e.timestamp)" } else { '' }
+            $c = if ($e.PSObject.Properties['message'] -and $e.message) { $e.message.content } else { $null }
+            $says = $null
+            if ($e.type -eq 'assistant') { foreach ($b in @($c)) { if ($b.type -eq 'tool_use' -and "$($b.name)" -match '^mcp__ccd_pr__(set_monitor|get_status)$') { [void]$ids.Add("$($b.id)") } }; continue }
+            if ($e.type -ne 'user') { continue }
+            foreach ($b in @($c)) {
+                $t = $null
+                if ($b -is [string]) { $t = $b } elseif ($b.type -eq 'text') { $t = "$($b.text)" }
+                if ($null -ne $t) { if ($t -match "^\s*(?:<system-reminder>(?s:.*?)</system-reminder>\s*)*<ci-monitor-event>[^\n]*is watching $([regex]::Escape($Repo)) PR #$Number\b") { $says = $true }; continue }
+                if ($b.type -ne 'tool_result' -or -not $ids.Remove("$($b.tool_use_id)")) { continue }
+                $r = if ($b.content -is [string]) { $b.content } else { (@($b.content) | ForEach-Object { "$($_.text)" }) -join "`n" }
+                if ($r -match "Auto-fix is (now )?(?<s>on|off) for $name") { $says = $Matches['s'] -eq 'on' }
+                else {
+                    $j = try { $r | ConvertFrom-Json -ErrorAction Stop } catch { $null }
+                    if ($j -and $j.PSObject.Properties['pr'] -and $j.pr -and "$($j.pr.repo)#$($j.pr.number)" -eq "$Repo#$Number" -and $j.PSObject.Properties['monitor']) { $says = [bool]$j.monitor.auto_fix }
+                }
+            }
+            if ($null -ne $says -and [string]::CompareOrdinal($when, $at) -ge 0) { $on = $says; $at = $when }
+        }
+    }
+    $on
+}
+
 function Get-StateDef($Config, [string]$Name) {
     $s = $Config.states | Where-Object { $_.name -eq $Name } | Select-Object -First 1
     if (-not $s) { throw "Unknown state '$Name'." }
@@ -651,7 +708,8 @@ function Get-DuplicateCandidates([object[]]$Items, [string]$Title, [double]$Thre
 # a pushed topic/<id> branch with commits not on origin/main, an open pull request for the item, and in its worktree
 # uncommitted changes or commits not pushed. Returns one line per thing found; none means nothing is outstanding.
 # An archive or a hand-back is refused while anything is outstanding (the operator, 2026-12-07, nkda-speckit #178).
-function Get-ItemOutstandingWork([string]$Root = '.', $Id, [object[]]$Pulls, [string]$Worktree) {
+# -Finished: the item is Closed or Removed, and the workflow's own files left in its worktree do not hold it.
+function Get-ItemOutstandingWork([string]$Root = '.', $Id, [object[]]$Pulls, [string]$Worktree, [switch]$Finished) {
     $found = [Collections.Generic.List[string]]::new()
     git -C $Root fetch -q origin main 2>$null
     if ($LASTEXITCODE -ne 0) { $found.Add('could not fetch origin/main to compare against'); return @($found) }
@@ -670,7 +728,8 @@ function Get-ItemOutstandingWork([string]$Root = '.', $Id, [object[]]$Pulls, [st
     foreach ($p in @($Pulls | Where-Object { $_ -and ("$($_.head.ref)" -match "^topic/$Id(-|$)" -or "$($_.body)" -match "(?i)\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)\s*:?\s+#$Id\b") })) {
         $found.Add("pull request #$($p.number) ($($p.head.ref)) is open")
     }
-    if ($Worktree -and (Test-Path $Worktree)) {
+    if ($Worktree -and (Test-Path $Worktree) -and $Finished) { foreach ($c in @(Get-WorktreeCode $Worktree)) { $found.Add("worktree $Worktree $c") } }
+    elseif ($Worktree -and (Test-Path $Worktree)) {
         # The skills the sync generates (untracked .<agent>/skills/speckit-*) and the session's own .specify/items/worker.json,
         # which a hook writes on every turn, are not the item's work.
         if (@(git -C $Worktree status --porcelain --untracked-files=all 2>$null | Where-Object { $_ -notmatch '^\?\? "?(\.[^/]+/skills/speckit-|\.specify/items/worker\.json)' })) { $found.Add("worktree $Worktree has uncommitted changes") }
@@ -695,8 +754,9 @@ function Get-ItemOutstandingWork([string]$Root = '.', $Id, [object[]]$Pulls, [st
 # ("Accept as written") is then tied to the gate just shown, not to any earlier "yes".
 # A fixed answer, or -Latest, is read only in the chat running the script: several chats can share a checkout, and a bare
 # "Approved" in one says nothing about another. When that chat's transcript is not here, every chat of the checkout counts.
-function Test-OperatorSaid([string]$Root = '.', [string]$Words, [int]$Days = 3, [switch]$Latest, $Since) {
+function Test-OperatorSaid([string]$Root = '.', [string]$Words, [int]$Days = 3, [switch]$Latest, $Since, [switch]$First) {
     # -Since: only what they said after that time counts; a turn with no time is then not counted.
+    # -First, with -Latest and -Since: the words may also be the whole of their first turn after that time.
     # A question card marks the first button "(Recommended)": that is the card's mark, not part of the answer.
     $mark = '(?im)\s*\(recommended\)\s*$'
     $want = ("$Words" -replace $mark, '' -replace '\s+', ' ').Trim().ToLowerInvariant()
@@ -713,7 +773,7 @@ function Test-OperatorSaid([string]$Root = '.', [string]$Words, [int]$Days = 3, 
         $own = @($files | Where-Object { $_.BaseName -in $ids })
         if ($own.Count) { $files = $own }
     }
-    $last = $null; $lastAt = [datetime]::MinValue
+    $last = $null; $lastAt = [datetime]::MinValue; $one = $null; $oneAt = [datetime]::MaxValue
     foreach ($f in $files) {
         foreach ($l in [IO.File]::ReadLines($f.FullName)) {
             if ($l -notmatch '"type"\s*:\s*"(user|queued_command)"') { continue }
@@ -747,12 +807,14 @@ function Test-OperatorSaid([string]$Root = '.', [string]$Words, [int]$Days = 3, 
                 if (-not $norm) { continue }
                 $at = if ($e.PSObject.Properties['timestamp'] -and $e.timestamp) { ([datetime]$e.timestamp).ToUniversalTime() } else { [datetime]::MinValue }
                 if ($null -eq $last -or $at -ge $lastAt) { $last = $norm; $lastAt = $at }
+                # What the app or another session sends is not a reply.
+                if ($at -lt $oneAt -and $norm -notmatch '^(<(ci-monitor|side-sessions|local-command|bash-)|\[request interrupted|another \S+ session sent a message)') { $one = $norm; $oneAt = $at }
                 continue
             }
             if ($norm.Contains($want)) { return $true }
         }
     }
-    if ($Latest) { return ($null -ne $last -and $last -eq $want) }
+    if ($Latest) { return (($null -ne $last -and $last -eq $want) -or ($First -and $Since -and $one -eq $want)) }
     $false
 }
 
@@ -1354,6 +1416,39 @@ function Test-ArchitectureDoc([string]$Path, [string]$DocsRoot) {
     $rel = $Path.Replace('\', '/').TrimStart('/'); $dr = [regex]::Escape($DocsRoot.Replace('\', '/').Trim('/'))
     $rel -match "^$dr/(lexicon|architecture|rules|seams)\.md$" -or $rel -match "^$dr/[^/]+/(architecture|rules|contracts)\.md$"
 }
+# Who alone changes this doc: 'designer' (the design folder and the page list), 'architect' (everything else under docs/
+# and docsRoot), or $null for a file that is not a doc. A repo without that agent (designer or architect false in
+# workflow.json) has no owner for its part. $Config is the repo's workflow.json as a hashtable.
+function Get-DocOwner([string]$Path, $Config) {
+    if ($Config -isnot [System.Collections.IDictionary]) { return $null }
+    $rel = $Path.Replace('\', '/') -replace '^(\./|/)+', ''
+    $dir = { param($v, $d) $s = "$v".Trim().Replace('\', '/').Trim('/'); if ($s) { $s } else { $d } }
+    $canvas = & $dir $Config['designCanvas'] 'docs/design-canvas'; $root = & $dir $(if ($Config['docsRoot']) { $Config['docsRoot'] } else { $Config['specRoot'] }) 'docs/specs'; $pages = & $dir $Config['designPages'] ''
+    $in = { param($d) $rel.StartsWith("$d/", [StringComparison]::OrdinalIgnoreCase) }
+    if ($Config['designer'] -ne $false -and ((& $in $canvas) -or ($pages -and $rel -ieq $pages))) { return 'designer' }
+    if ($Config['architect'] -ne $false -and ((& $in 'docs') -or (& $in $root))) { return 'architect' }
+    $null
+}
+# Why this commit may not carry the docs it does, or $null: a design: commit changes only the designer's docs, an
+# architecture: commit only the architect's, and any other commit (made since that became the rule) none.
+function Get-DocCommitProblem([string]$Root, [string]$Commit, $Config) {
+    $subject = "$(git -C $Root log -1 --format=%s $Commit)"
+    $kind = if ($subject -match '^design(\([^)]*\))?!?:') { 'designer' } elseif ($subject -match '^architecture(\([^)]*\))?!?:') { 'architect' } else { $null }
+    if ([DateTimeOffset]::Parse("$(git -C $Root log -1 --format=%cI $Commit)") -lt [DateTimeOffset]::Parse($script:DocsOwnedFrom)) { return $null }
+    foreach ($f in @(git -C $Root diff-tree --no-commit-id --name-only -r --root $Commit)) {
+        $o = Get-DocOwner $f $Config
+        if ($o -and $o -ne $kind) { return "commit $($Commit.Substring(0, 8)) ($subject) changes $f, which only the $o changes" }
+    }
+    $null
+}
+# The docs a branch's own commits change, made since only the designer and the architect may (work already committed stays).
+# What those two put on origin/main is not the branch's own.
+$script:DocsOwnedFrom = '2026-12-31T00:00:00Z'
+function Get-BranchDocs([string]$Root = '.', $Config, [string]$Base = 'origin/main') {
+    $own = @(git -C $Root rev-list --no-merges "--since=$($script:DocsOwnedFrom)" "$Base..HEAD" 2>$null | ForEach-Object { git -C $Root diff-tree --no-commit-id --name-only -r --root $_ })
+    $now = @(git -C $Root diff --name-only "$Base...HEAD" 2>$null)
+    @($own | Select-Object -Unique | Where-Object { $_ -in $now -and (Get-DocOwner $_ $Config) })
+}
 function Test-RepoRuleFile([string]$Path) {
     $rel = $Path.Replace('\', '/').TrimStart('/')
     $rel -ceq '.specify/memory/workflow.json' -or $rel -ceq 'notes.md' -or ($rel -cmatch '^[A-Z]+\.md$' -and $rel -cne 'README.md')
@@ -1706,6 +1801,67 @@ function Get-NextStep($Config, $Item, $Adapter, [string]$Root = '.') {
     }
 }
 
+# ---------------------------------------------------------------- finished items' worktrees
+# When an item is Closed or Removed, its worktree and local branch are deleted. A worktree is never used for another item, and
+# no worker starts while a finished item's worktree still exists (the operator, 2026-12-30).
+# What a worktree holds that is not on main, one line each; none when it may go. The workflow's own files (the item's
+# records, reviews and runs, the generated skills) are not code.
+$script:RecordPath = '^"?(\.[^/]+/skills/|\.specify/|specs/)'
+function Get-WorktreeCode([string]$Path) {
+    $changed = @(git -C $Path status --porcelain --untracked-files=all 2>$null); if ($LASTEXITCODE -ne 0) { return @('could not be read') }
+    $changed = @($changed | Where-Object { $_.Length -gt 3 -and $_.Substring(3) -notmatch $script:RecordPath })
+    if ($changed.Count) { "has uncommitted changes: $(@($changed | Select-Object -First 3 | ForEach-Object { $_.Substring(3) }) -join ', ')$(if ($changed.Count -gt 3) { " and $($changed.Count - 3) more" })" }
+    $n = git -C $Path rev-list --count origin/main..HEAD 2>$null; if ($LASTEXITCODE -ne 0) { return 'could not be compared with main' }
+    if ([int]$n -eq 0 -or (Test-AllMerged $Path @())) { return }
+    # Squash-merged, and main has changed the same files since: the pull request that holds its last commit has merged.
+    Push-Location $Path
+    try { $head = git rev-parse HEAD; $prs = @(gh api "repos/{owner}/{repo}/commits/$head/pulls" 2>$null | ConvertFrom-Json); $ok = $LASTEXITCODE -eq 0 } catch { $ok = $false } finally { Pop-Location }
+    if (-not $ok -or -not @($prs | Where-Object { $_.merged_at }).Count) { "has $n commit(s) not on main" }
+}
+# The worktrees whose item is finished: path, branch, id, state. One that board state gives to an open item too is that
+# item's. The main checkout is never one.
+function Get-FinishedWorktrees($Config, $Adapter, [string]$Root = '.') {
+    $full = (Resolve-Path $Root).Path; $lines = @(git -C $full worktree list --porcelain 2>$null)
+    $main = [IO.Path]::GetFullPath("$(@($lines | Where-Object { $_ -match '^worktree ' })[0])".Substring(9))
+    $script:StoreRoot = $full; $bs = Read-BoardState
+    $state = @{}; $get = { param($n) if (-not $state.ContainsKey("$n")) { $state["$n"] = "$((& $Adapter.GetItem "$n").state)" }; $state["$n"] }
+    $trees = Get-ItemWorktrees $full
+    foreach ($id in $trees.Keys) {
+        if (-not (Test-IsFinished $Config (& $get $id))) { continue }
+        foreach ($p in $trees[$id]) {
+            if ($p -eq $main) { continue }
+            $also = @($bs.Keys | Where-Object { $_ -match '^\d+$' -and $_ -ne $id -and $bs[$_] -is [System.Collections.IDictionary] -and $bs[$_]['worktree'] -and [IO.Path]::GetFullPath($bs[$_]['worktree']).TrimEnd('\', '/') -eq $p } | Where-Object { $s = & $get $_; $s -and -not (Test-IsFinished $Config $s) })
+            if ($also.Count) { continue }
+            @{ id = $id; state = $state["$id"]; path = $p; branch = "$(git -C $p branch --show-current 2>$null)".Trim() }
+        }
+    }
+}
+# Deletes each finished item's worktree and local branch, and returns the ones still there with why. The workflow's own files in
+# it are kept in the main checkout's .specify/manager/finished/<item>. One still open in a chat is left whole.
+function Remove-FinishedWorktrees($Config, $Adapter, [string]$Root = '.') {
+    $done = @(); $held = @(); $full = (Resolve-Path $Root).Path
+    git -C $full fetch -q origin main 2>$null
+    foreach ($t in @(Get-FinishedWorktrees $Config $Adapter $full)) {
+        $code = @(Get-WorktreeCode $t.path)
+        if ($code.Count) { $held += @{ id = $t.id; path = $t.path; ask = $true; why = $code -join '; ' }; continue }
+        # Renamed first: Windows refuses that whole while anything runs in the folder, where a delete would stop half way.
+        $away = "$($t.path)-finished"; git -C $full worktree unlock $t.path 2>$null
+        $e = "$(git -C $full worktree move $t.path $away 2>&1)"
+        if ($LASTEXITCODE -ne 0) { $held += @{ id = $t.id; path = $t.path; ask = $false; why = "it is still in use (archive its chat): $e" }; continue }
+        $keep = Join-Path (Split-Path (Get-BoardStatePath)) "finished/$($t.id)"; New-ManagerDir (Split-Path (Get-BoardStatePath))
+        $bad = $null
+        foreach ($f in @(git -C $away -c core.quotepath=off ls-files --others -- specs .specify 2>$null)) {
+            try { $to = Join-Path $keep $f; New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item -LiteralPath (Join-Path $away $f) $to -Force -ErrorAction Stop } catch { $bad = "$_" }
+        }
+        if ($bad) { git -C $full worktree move $away $t.path 2>$null; $held += @{ id = $t.id; path = $t.path; ask = $false; why = "its records could not be copied: $bad" }; continue }
+        $e = "$(git -C $full -c core.longpaths=true worktree remove --force $away 2>&1)"
+        if (Test-Path $away) { $held += @{ id = $t.id; path = $away; ask = $false; why = "it could not be deleted: $e" }; continue }
+        if ($t.branch -and $t.branch -notin 'main', 'master') { git -C $full branch -D $t.branch 2>$null | Out-Null }
+        $done += @{ id = $t.id; path = $t.path; branch = $t.branch }
+    }
+    @{ deleted = $done; held = $held }
+}
+
 # ---------------------------------------------------------------- staffing
 # The worktrees on this machine whose .specify/items/current.json names each item, from git's own list (#188: a
 # restarted worker works in a new worktree while board state still names the old one).
@@ -1760,6 +1916,7 @@ function Get-StaffingRows($Config, [string]$Root = '.', $Items, [int]$IdleMinute
 function Get-StaffingActions($Config, [string]$Root = '.', $Adapter, $Items, [int]$IdleMinutes = 30) {
     if (-not $Items) { $Items = @(& $Adapter.GetItems) }
     $blocked = if ($Config.tags) { $Config.tags.blocked } else { $null }
+    $old = $null
     foreach ($r in @(Get-StaffingRows $Config $Root $Items $IdleMinutes | Where-Object { $_.action -ne 'ok' })) {
         $it = @($Items | Where-Object { "$($_.id)" -eq "$($r.id)" }) | Select-Object -First 1
         if (-not $it) { continue }
@@ -1767,6 +1924,8 @@ function Get-StaffingActions($Config, [string]$Root = '.', $Adapter, $Items, [in
         # A state that waits on the operator is left alone until he has acted (an approval recorded since it entered).
         if ((Get-StateDef $Config $it.state).kind -eq 'wait-martin') { continue }
         if (Get-ItemWait $Config $it $Adapter $Root -NoWrite) { continue }
+        # No worker starts while a finished item's worktree still exists.
+        if ($r.action -eq 'start') { if ($null -eq $old) { $old = @(Get-FinishedWorktrees $Config $Adapter $Root).Count }; if ($old) { continue } }
         @{ action = $(if ($r.action -eq 'start') { 'start-wkr' } else { 'resume-wkr' }); id = $r.id; wkr = $r.wkr; state = $r.state; worktree = $r.worktree; why = $r.why; staffing = $true }
     }
 }
@@ -2029,7 +2188,7 @@ function Get-WorktreeLeftovers([string]$Root = '.', $Id, $Config, $Adapter) {
     $nums = [Collections.Generic.List[string]]::new()
     $cur = Join-Path $Root '.specify/items/current.json'
     if (Test-Path $cur) { try { $n = "$((Get-Content $cur -Raw | ConvertFrom-Json).number)"; if ($n) { $nums.Add($n) } } catch { } }
-    foreach ($d in @(git -C $Root ls-files --others --directory -- specs 2>$null)) { $m = [regex]::Match("$d", '^specs/(\d+)-'); if ($m.Success) { $nums.Add($m.Groups[1].Value) } }
+    foreach ($d in @(git -C $Root ls-files --others -- specs 2>$null)) { $m = [regex]::Match("$d", '^specs/(\d+)-'); if ($m.Success -and -not $nums.Contains($m.Groups[1].Value)) { $nums.Add($m.Groups[1].Value) } }
     $ends = @((Get-CategoryState $Config 'Completed'), (Get-CategoryState $Config 'Removed'))
     # The same family is not a leftover: a parent's own items share its worktree.
     $parentOf = { param($x) if ($x -is [System.Collections.IDictionary] -and $x.Contains('parent') -and $x['parent']) { "$($x['parent'])" } else { $null } }
@@ -2135,8 +2294,8 @@ function Get-ReviewCount([string]$File) {
     if (-not $r.problem -and $after) { $r.problem = "lists a finding after its count; the count must come after every finding" }
     $r
 }
-# The item's escrow (escrow.ps1), or $null. It covers only the work package it was given for, and ends when a pull request
-# of the item merges, whatever state the item is in: work may go on in Validating, where no shift is recorded.
+# The item's escrow (escrow.ps1), or $null. It covers only the work package it was given for, and ends when that has merged
+# and the item has moved to In review. After the merge it covers only that move: code that is not on main ends it.
 function Get-ItemEscrow([string]$Root = '.', $Id) {
     $e = (Get-StoredItem $Root $Id)['escrow']
     if ($e -and [int]$e['wp'] -eq (Get-BuildPackage $Root $Id) -and -not (Get-EscrowEnd $Root $Id)) { $e } else { $null }
@@ -2149,12 +2308,24 @@ function Get-EscrowEnd([string]$Root = '.', $Id) {
     $at = $(if ($e['at'] -is [datetime]) { $e['at'] } else { [datetime]::Parse("$($e['at'])", [Globalization.CultureInfo]::InvariantCulture) }).ToUniversalTime()
     $here = "$(git -C $Root branch --show-current 2>$null)".Trim(); $max = 200
     Push-Location $Root
-    try { $raw = gh pr list --state merged --search "merged:>=$($at.ToString('yyyy-MM-ddTHH:mm:ssZ'))" --json number,headRefName --limit $max 2>$null; $code = $LASTEXITCODE } catch { $code = 1 } finally { Pop-Location }
+    try { $raw = gh pr list --state merged --search "merged:>=$($at.ToString('yyyy-MM-ddTHH:mm:ssZ'))" --json number,headRefName,headRefOid --limit $max 2>$null; $code = $LASTEXITCODE } catch { $code = 1 } finally { Pop-Location }
     $prs = @(if ($code -eq 0) { $raw | ConvertFrom-Json })
     if ($code -ne 0 -or $prs.Count -ge $max) { return 'GitHub could not be read to check that no pull request has merged since' }
     # Its own branches only: a docs or sync pull request that names the item is not its work package.
     $pr = @($prs | Where-Object { "$($_.headRefName)" -match "^topic/$Id(-|$)" -or ($here -notin '', 'main', 'master' -and $_.headRefName -eq $here) })
-    if ($pr.Count) { "pull request #$($pr[-1].number) has merged since" } else { $null }
+    if (-not $pr.Count) { return $null }
+    $moved = @((Get-StoredItem $Root $Id)['moves'] | Where-Object { $_ -and $_['shift'] -eq 'OutputDone' }).Count
+    if (-not $moved -and (Test-AllMerged $Root @($pr | Select-Object -ExpandProperty headRefOid -ErrorAction Ignore))) { return $null }
+    "pull request #$($pr[-1].number) has merged since"
+}
+# Whether a checkout holds nothing that is not on main: HEAD is in a merged pull request ($Heads: their last commits), or
+# every file its commits change is as main has it.
+function Test-AllMerged([string]$Root, [string[]]$Heads) {
+    foreach ($h in @($Heads | Where-Object { $_ })) { git -C $Root merge-base --is-ancestor HEAD $h 2>$null; if ($LASTEXITCODE -eq 0) { return $true } }
+    git -C $Root fetch -q origin main 2>$null; if ($LASTEXITCODE -ne 0) { return $false }
+    $mb = git -C $Root merge-base origin/main HEAD 2>$null; if (-not $mb) { return $false }
+    $files = @(git -C $Root diff --name-only $mb HEAD 2>$null | Where-Object { $_ }); if ($LASTEXITCODE -ne 0) { return $false }
+    -not $files.Count -or -not (git -C $Root diff --name-only HEAD origin/main -- $files 2>$null)
 }
 # Why this review of the diff holds the item, or $null. A blocker the operator has accepted (escrow.ps1 -Accept) does not.
 # In escrow only an open one for lost data, security or privacy does, and one whose kind cannot be told as it has no mark.
@@ -2358,13 +2529,17 @@ function Test-Move {
                 foreach ($k in $openA) { $failures.Add("architecture request $k for this item is in $($bs['archs'][$k]['state']): a part it touches is not through Integrating yet (arch.ps1 lists it)") }
             }
         }
+        # The designer and the architect approve the deviations once, when all of the work is finished: they hold its Closed.
+        if ($To -eq (Get-CategoryState $Config 'Completed') -and (Get-WholeWorkId $Adapter $Item.id) -eq "$($Item.id)") { if ($why = Get-DeviationProblem $Root "$($Item.id)") { $failures.Add($why) } }
         # The operator approves the small changes made to the spec while building, together, before In review.
-        if ($shift.name -eq 'OutputDone') {
+        # For a parent they are approved once, after its last package, so they hold only the parent's Closed.
+        if ($To -eq (Get-CategoryState $Config 'Completed') -and (Test-IsParent $Item)) { foreach ($i in @($Item.id) + @($Item.children)) { if ($why = Get-SmallSpecChangeProblem $Root "$i") { $failures.Add($why) } } }
+        if ($shift.name -eq 'OutputDone' -and -not (Test-InBatch $Adapter $Item.id)) {
             foreach ($i in @("$($Item.id)", "$(Get-CurrentItemId $Root)" | Where-Object { $_ } | Select-Object -Unique)) { if ($why = Get-SmallSpecChangeProblem $Root $i) { $failures.Add($why) } }
         }
-        # The architect's blind check of the diff, before Building > In review, in every repo with an architect.
+        # The architecture check of the diff, run by its worker, before Building > In review, in every repo with an architect.
         if ($shift.name -eq 'OutputDone' -and -not ($Config.ContainsKey('architect') -and $Config.architect -eq $false)) {
-            $archMsg = "the architect's blind check (.specify/reviews/arch-review-$($Item.id).md, of the current commit, no open blockers) is missing"
+            $archMsg = "the architecture check (.specify/reviews/arch-review-$($Item.id).md, of the current commit, no open blockers) is missing"
             if ($SkipScripts) { $skipped.Add($archMsg) }
             else {
                 $archScript = Join-Path $Root '.specify/extensions/workflow-gates/scripts/arch-review-done.ps1'
@@ -2481,6 +2656,8 @@ function Get-GateTextProblem([string]$Text) {
     $t = [regex]::Replace($t, '(?m)^\s*[-*]\s*Q\d*:.*$', ' ')
     $q = [regex]::Match($t, '(?m)^[^\n]*\?[^\n]*$')
     if ($q.Success) { return "it asks a question ('$($q.Value.Trim())')" }
+    # "(a) this, (b) that and (c) the other" states things that are all so. Its marks are not those of a choice.
+    $t = [regex]::Replace($t, '(?im)^[^\n]*\band[ \t]+\(?(?:\d|[b-z])[.)][ \t][^\n]*$', { param($l) if ($l.Value -match '(?i)\bor[ \t]+\(?(?:\d|[b-z])[.)][ \t]') { $l.Value } else { [regex]::Replace($l.Value, '(?i)(?<=^|\s)\(?(?:\d|[a-z])[.)](?=[ \t])', '') } })
     $o = [regex]::Match($t, '(?im)^[^\n]*(?:^[ \t]*(?:[-*][ \t]*|#+[ \t]*)?(?:\*\*)?(?:option|choice|alternative)[ \t]+(?:\d+|[a-z])\b|\beither\b(?:[^\n.]|\.(?=\S))+\bor\b|(?:^|\s)\(?(?:1|a)[.)][ \t][^\n]+[ \t]\(?(?:2|b)[.)][ \t]|(?:(?:^|[.:][ \t]+|\bplease[ \t]+)(?:[-*][ \t]+)?(?:\*\*)?(?:choose|pick|reply|answer|say)\b|\b(?:choose|pick|reply|answer|say)[ \t]+["'']?(?:yes|no|option)\b)[^\n.]*\bor\b)[^\n]*$')
     if ($o.Success) { return "it offers a list of choices ('$($o.Value.Trim())')" }
     $null
@@ -2928,10 +3105,37 @@ function Format-AttentionList($Report) {
             'expedite-unapproved' { "- #$($a.id) is tagged Expedite without the operator's recorded approval; it is pulled in the usual order." }
             'not-ready'    { "- #$($a.id) waits in $($a.state) and is not pulled until: $($a.detail)." }
             'pull-refused' { "- #$($a.id) could not be pulled from $($a.state): $($a.detail)." }
+            'finished-worktree' { "- #$($a.id) is finished and its worktree holds code that is not on main: $($a.path) $($a.detail). Delete it?" }
             default        { "- #$($a.id): $($a.kind)" }
         }
     }
     $lines -join "`n"
+}
+
+# The deviations from the approved design and docs (deviation.ps1), kept for the whole of the work: on the parent when the
+# item has one. Each has a number, whose it is to approve ('designer' or 'architect'), what was approved, what was built
+# and the technical reason. The worker records it and carries on; it is approved once all of the work is finished.
+function Get-WholeWorkId($Adapter, $Id) {
+    $i = & $Adapter.GetItem $Id
+    if ($i -is [System.Collections.IDictionary] -and $i.Contains('parent') -and $i['parent']) { "$($i['parent'])" } else { "$Id" }
+}
+function Get-Deviations([string]$Root = '.', $Id) { @((Get-StoredItem $Root $Id)['deviations'] | Where-Object { $_ }) }
+function Get-DeviationProblem([string]$Root = '.', $Id) {
+    $open = @(Get-Deviations $Root $Id | Where-Object { $_['decided'] -ne 'approved' })
+    if (-not $open.Count) { return $null }
+    "#${Id}: " + (@($open | Group-Object { $_['owner'] } | ForEach-Object { "the $($_.Name) has not approved deviation(s) $((@($_.Group) | ForEach-Object { $_['n'] }) -join ', ')" }) -join '; ') + ' (deviation.ps1 lists them)'
+}
+# Why the deviations cannot be approved yet, or $null: all of the work is finished once every item of it is built.
+function Get-UnfinishedWork($Config, $Adapter, $Id) {
+    $i = & $Adapter.GetItem $Id
+    $ids = if (Test-IsParent $i) { @($i['children']) } else { @($Id) }
+    $left = @(foreach ($c in $ids) { $k = & $Adapter.GetItem $c; if ($k -and -not (Test-IsFinished $Config "$($k.state)") -and -not (Test-InReviewOrPast $Config $k)) { "#$c is in $($k.state)" } })
+    if ($left.Count) { $left -join ', ' } else { $null }
+}
+# What a reviewer is told about them.
+function Get-DeviationBrief([string]$Root = '.', $Id) {
+    $d = @(Get-Deviations $Root $Id | ForEach-Object { "  $($_['n']). Approved: $($_['was']) Built: $($_['now']) Technical reason: $($_['reason'])$(if ($_['decided'] -eq 'rejected') { " Rejected by the $($_['owner']): the code must match what was approved." })" })
+    "the recorded deviations from the approved design and docs:$(if ($d.Count) { "`n$($d -join "`n")`n" } else { ' none. ' })Anything built differently from the approved design or docs is a blocker, unless it is listed here with a technical reason and was not rejected. Lost data, or a security or privacy hole, is always a blocker."
 }
 
 # The small changes made to an approved spec while building (spec-fix.ps1 -Small), which the operator approves together at
@@ -3030,6 +3234,6 @@ function Test-IsFixedApprovalPhrase([string]$Words) {
     $w -match '^(?:(?:yes|ok|okay|sure)\s)?(?:yes|y|ok|okay|sure|lgtm|go|go ahead|proceed|continue|confirm(?:ed)?|approve[ds]?|accept(?:ed)?|agree[ds]?)(?:\s(?:it|this|that|all|now|the\s)?\s?(?:revised\s)?(?:spec|plan|package|work package|wp|changes?)?(?:\s?as written|\sas is|\sand build)?)?$'
 }
 
-Export-ModuleMember -Function Get-OtherItemWait, Get-OtherItemCommits, Get-OtherItemWork, Test-LaterPackage, Test-OperatorAsked, Get-FalseWait, Get-BackgroundRuns, Get-SpecChangeProblem, Get-SmallSpecChanges, Get-SmallSpecChangeProblem, Set-SmallSpecChangesShown, Set-SmallSpecChangesDecided, Set-SmallSpecChangePutBack, Test-PathHeld, Get-OperatorWaits, Get-ReviewCount, Test-IsParent, Get-ReviewProblem, Get-ItemEscrow, Get-EscrowEnd, Get-FullTestsHold, Get-RoundHold, Get-BuildPackage, Get-CurrentPackage, Get-StoredItem, Set-StoredItemValue, Get-Leftovers, Get-LeftoversProblem, Set-StoredLeftovers, Get-UnansweredLeftovers, Get-PersonalDataProblems, Test-InReviewOrPast, Test-ReadyByItems, Get-ParentPackageProblems, Set-StoredItemConfig, Get-StoredItemConfigHash, Get-ItemConfig, Get-RunGate, Test-GateApproved, Test-AtGate, Get-WorktreeLeftovers, Get-ItemPackages, Update-RunOldPaths, Get-GateTextProblem, Get-ApprovalWordingProblems, Get-WipCount,Get-E2EProofProblem, Test-ArchitectureDoc, Test-RepoRuleFile, Add-StoredChange, Get-StoredChange, Test-ApprovedChangeBlob, Add-StoredTargetedRun, Test-NoCodeChange, Test-CodeFile, Get-CodeOnly, Get-StoredCodeVerdict, Set-StoredCodeVerdict, Get-StoredProof, Set-StoredRepro, Get-StoredRepro, Set-StoredProof, Get-RecordTermsHash, Test-GateVerdict, Get-StoredGate, Set-StoredGate, Test-OperatorActed, Get-OperatorQuestions, Test-QuestionsNeedReview, Set-StoredWait, Clear-StoredWait, Get-StoredWait, Get-WaitGone, Get-ItemWait, Format-Wait, Get-NextStep, Get-ItemWorktrees, Get-StaffingRows, Get-StaffingActions, Test-OperatorSaid, Get-ItemOutstandingWork, Get-BuildState, Test-BeforeBuilding, Test-IsFixedApprovalPhrase, Get-WorkerPrefix, Get-RouteMismatch, Get-OtherItemPrs, Get-TitleWords, Get-DuplicateCandidates, Test-IsSyncedPath, Get-SyncedChangeRefusal, New-ManagerDir, Set-StoredApproval, Get-StoredConfidence, Set-StoredConfidence, Get-BuildCommands, Get-EvidenceItem, Get-TopicBranch, Get-SupportedState, Get-AdoptionPlan, Format-AdoptionPlan, Invoke-AdoptionApply, Test-IsParent, Get-ItemOrder, Get-WorkflowConfig, Get-WorkflowConfigProblem, Get-OperatorOnlyMatch, Get-StateIndex, Get-PullOrder, Test-IsExpedited, Get-AssumptionProblem, Get-SharedDriftAt, Get-SliceLayers, Get-SliceProblem, Get-CategoryState, Get-EntryState, Test-StateFlag, Test-IsFinished, Get-StateDef, New-FileBoardAdapter, New-GitHubBoardAdapter, Get-BoardAdapter,
+Export-ModuleMember -Function Get-FinishedWorktrees, Remove-FinishedWorktrees, Get-WholeWorkId, Get-Deviations, Get-DeviationProblem, Get-UnfinishedWork, Get-DeviationBrief, Get-DocCommitProblem, Get-DocOwner, Get-BranchDocs, Get-OneSpecProblem, Test-InBatch, Test-AutoFixOn, Get-OtherItemWait, Get-OtherItemCommits, Get-OtherItemWork, Test-LaterPackage, Test-OperatorAsked, Get-FalseWait, Get-BackgroundRuns, Get-SpecChangeProblem, Get-SmallSpecChanges, Get-SmallSpecChangeProblem, Set-SmallSpecChangesShown, Set-SmallSpecChangesDecided, Set-SmallSpecChangePutBack, Test-PathHeld, Get-OperatorWaits, Get-ReviewCount, Test-IsParent, Get-ReviewProblem, Get-ItemEscrow, Get-EscrowEnd, Get-FullTestsHold, Get-RoundHold, Get-BuildPackage, Get-CurrentPackage, Get-StoredItem, Set-StoredItemValue, Get-Leftovers, Get-LeftoversProblem, Set-StoredLeftovers, Get-UnansweredLeftovers, Get-PersonalDataProblems, Test-InReviewOrPast, Test-ReadyByItems, Get-ParentPackageProblems, Set-StoredItemConfig, Get-StoredItemConfigHash, Get-ItemConfig, Get-RunGate, Test-GateApproved, Test-AtGate, Get-WorktreeLeftovers, Get-ItemPackages, Update-RunOldPaths, Get-GateTextProblem, Get-ApprovalWordingProblems, Get-WipCount,Get-E2EProofProblem, Test-ArchitectureDoc, Test-RepoRuleFile, Add-StoredChange, Get-StoredChange, Test-ApprovedChangeBlob, Add-StoredTargetedRun, Test-NoCodeChange, Test-CodeFile, Get-CodeOnly, Get-StoredCodeVerdict, Set-StoredCodeVerdict, Get-StoredProof, Set-StoredRepro, Get-StoredRepro, Set-StoredProof, Get-RecordTermsHash, Test-GateVerdict, Get-StoredGate, Set-StoredGate, Test-OperatorActed, Get-OperatorQuestions, Test-QuestionsNeedReview, Set-StoredWait, Clear-StoredWait, Get-StoredWait, Get-WaitGone, Get-ItemWait, Format-Wait, Get-NextStep, Get-ItemWorktrees, Get-StaffingRows, Get-StaffingActions, Test-OperatorSaid, Get-ItemOutstandingWork, Get-BuildState, Test-BeforeBuilding, Test-IsFixedApprovalPhrase, Get-WorkerPrefix, Get-RouteMismatch, Get-OtherItemPrs, Get-TitleWords, Get-DuplicateCandidates, Test-IsSyncedPath, Get-SyncedChangeRefusal, New-ManagerDir, Set-StoredApproval, Get-StoredConfidence, Set-StoredConfidence, Get-BuildCommands, Get-EvidenceItem, Get-TopicBranch, Get-SupportedState, Get-AdoptionPlan, Format-AdoptionPlan, Invoke-AdoptionApply, Test-IsParent, Get-ItemOrder, Get-WorkflowConfig, Get-WorkflowConfigProblem, Get-OperatorOnlyMatch, Get-StateIndex, Get-PullOrder, Test-IsExpedited, Get-AssumptionProblem, Get-SharedDriftAt, Get-SliceLayers, Get-SliceProblem, Get-CategoryState, Get-EntryState, Test-StateFlag, Test-IsFinished, Get-StateDef, New-FileBoardAdapter, New-GitHubBoardAdapter, Get-BoardAdapter,
     Get-ItemEvidence, Get-Section, Get-ItemMoves, Get-StateSince, Test-Check, Test-Move, Move-WorkItem, Invoke-WorkflowManager, Format-AttentionList, Get-OpenQuestions, Sync-ItemWatch,
     Get-SpecAgreed, Get-SpecApprovalProblem, Get-SpecApproval, Get-StoredSpec, Set-StoredSpecPresented, Set-StoredSpecApproval, Add-StoredSpecFix, Get-CurrentItemId, Get-StoredApproval,Resolve-SpecPath, Get-SharedSource, Get-RetroNote, Get-TextHash, Test-TextHash, Get-ItemFolder, Get-ItemRecordPath, New-ItemFolder, Get-ItemDocsMode, Get-ArtifactName, Get-ItemArtifacts, Get-ItemArtifactText, Get-ItemArtifactVersions, Get-ItemDocFiles, Publish-ItemDocs, Get-ItemDocsDrift, Restore-ItemDocs, Get-ItemDocsRepoArgs, Get-LastActivity, Get-StoredWkr, Get-ItemRoot, Get-StoredWorktree, Set-StoredWorktree, Get-FrontMatter, Get-SkillText, Get-SkillCopies, Resolve-SkillsFolder, Get-SharedDrift
