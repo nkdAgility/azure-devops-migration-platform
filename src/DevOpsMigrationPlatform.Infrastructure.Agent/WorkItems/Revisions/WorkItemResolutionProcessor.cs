@@ -269,6 +269,8 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
             // Related links name source work items; the target needs their target IDs. A link to
             // an item not imported yet is made when that item arrives, from its reverse link.
             var relatedLinks = await MapRelatedLinksAsync(revision.RelatedLinks, ct).ConfigureAwait(false);
+            // ADR 0037: the keys of this revision's source links (never the provenance marker).
+            var currentLinkKeys = AppliedLinkKeys.For(relatedLinks, revision.ExternalLinks, revision.Hyperlinks);
 
             if (targetId is null)
             {
@@ -299,6 +301,9 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
                 var attachmentResults = await replayService.UploadBinariesAsync(
                     revision, folderPath, targetId.Value, ReadPackageBinaryAsync, availableBinaryPaths, ct)
                     .ConfigureAwait(false);
+                // Links import added that this revision no longer has are removed in the same save.
+                var appliedKeys = await _idMapStore.GetAppliedLinkKeysAsync(revision.WorkItemId, ct).ConfigureAwait(false);
+                var removedLinks = AppliedLinkKeys.ToRelations(appliedKeys.Except(currentLinkKeys, StringComparer.OrdinalIgnoreCase));
                 await _target.ApplyRevisionAsync(
                     targetId.Value,
                     fields,
@@ -306,8 +311,12 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
                     revision.ExternalLinks,
                     revision.Hyperlinks,
                     attachmentResults,
+                    removedLinks,
                     ct).ConfigureAwait(false);
             }
+
+            // Record what this revision applied before the cursor moves, so a resume diffs against it.
+            await _idMapStore.SetAppliedLinkKeysAsync(revision.WorkItemId, currentLinkKeys, ct).ConfigureAwait(false);
 
             await WriteCursorAsync(folderPath, CursorStage.AppliedFields, ct).ConfigureAwait(false);
         }

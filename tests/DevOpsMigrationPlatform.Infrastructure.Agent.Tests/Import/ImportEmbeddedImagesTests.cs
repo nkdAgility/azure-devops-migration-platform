@@ -77,6 +77,7 @@ public class ImportEmbeddedImagesTests
                 It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<AttachmentUploadResult>>(),
+                It.IsAny<WorkItemRelations>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -141,6 +142,7 @@ public class ImportEmbeddedImagesTests
                 It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<AttachmentUploadResult>>(),
+                It.IsAny<WorkItemRelations>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

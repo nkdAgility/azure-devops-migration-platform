@@ -53,6 +53,7 @@ public class SkipUnresolvableContext
         TargetMock.Setup(t => t.ApplyRevisionAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<WorkItemField>>(),
                 It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(),
+                It.IsAny<WorkItemRelations>(),
                 It.IsAny<CancellationToken>()))
             .Callback(() => UpdateFieldsWasCalled = true)
             .Returns(Task.CompletedTask);

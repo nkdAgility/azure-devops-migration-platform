@@ -35,3 +35,11 @@ A resume whose saved query fingerprint differs from the current one is rejected 
 
 - **Proven by:** `test:ResumableBatchingCursorDslTests.EvaluateResumeDecisionAsync_FingerprintMismatch_ReturnsRejected`, `test:ResumableBatchingContractTests.ResumeDecision_Rejected_CarriesFingerprints`
 - **Rules:** R-PKG-017
+
+### B-PKG-005: The id map keeps the links import applied
+
+`idmap.db` holds, per source work item, the keys of the links import applied (`applied_links`). Setting them replaces the item's set in one transaction, and they survive a reopen, so a resumed import diffs against what it last saved.
+
+- **Proven by:** `test:SqliteIdMapStoreTests.AppliedLinkKeys_RoundTrip_ReplacesThePreviousSet`
+- **Rules:** R-PKG-015
+- **Source:** ADR-0037

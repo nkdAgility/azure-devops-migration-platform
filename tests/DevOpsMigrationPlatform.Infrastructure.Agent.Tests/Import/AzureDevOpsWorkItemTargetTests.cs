@@ -80,6 +80,51 @@ public sealed class AzureDevOpsWorkItemTargetTests
             It.IsAny<bool?>(), It.IsAny<bool?>(), It.IsAny<bool?>(), It.IsAny<WorkItemExpand?>(), It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    // #232, R-AGT-029: links that left the source snapshot are removed in the same save as the
+    // revision, highest index first so earlier indexes stay valid; links not named stay.
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    [TestMethod]
+    public async Task ApplyRevisionAsync_RemovesNamedLinks_InTheSameSave()
+    {
+        var witClient = new Mock<WorkItemTrackingHttpClient>(
+            MockBehavior.Strict,
+            new object[] { new Uri("https://dev.azure.com/testorg"), null! });
+        witClient
+            .Setup(c => c.GetWorkItemAsync(7, It.IsAny<IEnumerable<string>>(), It.IsAny<DateTime?>(), WorkItemExpand.Relations, It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkItem
+            {
+                Id = 7,
+                Fields = new Dictionary<string, object>(),
+                Relations = new List<WorkItemRelation>
+                {
+                    new() { Rel = "System.LinkTypes.Related", Url = "https://dev.azure.com/testorg/_apis/wit/workItems/202" },
+                    new() { Rel = "Hyperlink", Url = "https://keep.example" },
+                    new() { Rel = "System.LinkTypes.Hierarchy-Reverse", Url = "https://dev.azure.com/testorg/_apis/wit/workItems/303" },
+                    new() { Rel = "Hyperlink", Url = "https://gone.example" }
+                }
+            });
+        Microsoft.VisualStudio.Services.WebApi.Patch.Json.JsonPatchDocument? sent = null;
+        witClient
+            .Setup(c => c.UpdateWorkItemAsync(It.IsAny<Microsoft.VisualStudio.Services.WebApi.Patch.Json.JsonPatchDocument>(), 7,
+                It.IsAny<bool?>(), true, It.IsAny<bool?>(), It.IsAny<WorkItemExpand?>(), It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .Callback((Microsoft.VisualStudio.Services.WebApi.Patch.Json.JsonPatchDocument doc, int _, bool? _, bool? _, bool? _, WorkItemExpand? _, object _, CancellationToken _) => sent = doc)
+            .ReturnsAsync(new WorkItem { Id = 7 });
+        var target = new AzureDevOpsWorkItemTarget(witClient.Object, "ProjectA", "https://dev.azure.com/testorg");
+
+        await target.ApplyRevisionAsync(
+            7, [], [], [], [], [],
+            new WorkItemRelations
+            {
+                RelatedLinks = [new RelatedWorkItemLink { ArtifactLinkType = "System.LinkTypes.Hierarchy-Reverse", RelatedWorkItemId = 303 }],
+                Hyperlinks = [new HyperlinkWorkItemLink { Location = "https://gone.example" }]
+            },
+            CancellationToken.None);
+
+        var removes = sent!.Where(o => o.Operation == Microsoft.VisualStudio.Services.WebApi.Patch.Operation.Remove).Select(o => o.Path).ToArray();
+        CollectionAssert.AreEqual(new[] { "/relations/3", "/relations/2" }, removes);
+    }
+
     [TestCategory("CodeTest")]
     [TestCategory("UnitTests")]
     [TestMethod]
@@ -186,7 +231,7 @@ public sealed class AzureDevOpsWorkItemTargetTests
             async () => await target.UpdateFieldsAsync(1, [], ct),
             async () => await target.AddLinksAsync(1, [], [], [], ct),
             async () => await target.UploadAttachmentAsync(1, "file.bin", new MemoryStream(), ct),
-            async () => await target.ApplyRevisionAsync(1, [], [], [], [], [], ct),
+            async () => await target.ApplyRevisionAsync(1, [], [], [], [], [], new WorkItemRelations(), ct),
             async () => await target.UploadEmbeddedImageAsync("image.png", new MemoryStream(), ct),
             async () => await target.CreateCommentAsync(1, "test", ct),
             async () => await target.GetExistingRelationsAsync(1, ct),

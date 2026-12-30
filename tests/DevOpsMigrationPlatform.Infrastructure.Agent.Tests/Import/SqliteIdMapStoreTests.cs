@@ -56,6 +56,27 @@ public class SqliteIdMapStoreTests
         await store2.InitializeAsync(CancellationToken.None);
     }
 
+    // ── AppliedLinkKeys_RoundTrip_ReplacesThePreviousSet ──────────────────────
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task AppliedLinkKeys_RoundTrip_ReplacesThePreviousSet()
+    {
+        // #232: the links the import applied are kept per source item and survive a reopen.
+        await using (var store = CreateAndInitialise())
+        {
+            await store.InitializeAsync(CancellationToken.None);
+            Assert.AreEqual(0, (await store.GetAppliedLinkKeysAsync(5, CancellationToken.None)).Count);
+            await store.SetAppliedLinkKeysAsync(5, new[] { "R|System.LinkTypes.Related|202", "H|https://a.example" }, CancellationToken.None);
+            await store.SetAppliedLinkKeysAsync(5, new[] { "H|https://a.example" }, CancellationToken.None);
+        }
+
+        await using var reopened = new SqliteIdMapStore(_tempDbPath);
+        await reopened.InitializeAsync(CancellationToken.None);
+        CollectionAssert.AreEquivalent(new[] { "H|https://a.example" }, System.Linq.Enumerable.ToArray(await reopened.GetAppliedLinkKeysAsync(5, CancellationToken.None)));
+    }
+
     // ── GetTargetWorkItemIdAsync_WhenNotMapped_ReturnsNull ────────────────────
 
     [TestCategory("CodeTest")]

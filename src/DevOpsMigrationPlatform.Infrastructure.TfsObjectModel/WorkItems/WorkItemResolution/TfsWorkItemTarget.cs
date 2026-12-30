@@ -133,6 +133,41 @@ public sealed class TfsWorkItemTarget : IWorkItemTarget, ITfsWorkItemQuery
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Removes from <paramref name="workItem"/> each link that <paramref name="removedLinks"/> names;
+    /// returns whether any was removed. The caller saves.
+    /// </summary>
+    private bool RemoveLinksFrom(WorkItem workItem, WorkItemRelations removedLinks)
+    {
+        var toRemove = new List<Link>();
+        foreach (Link link in workItem.Links)
+        {
+            switch (link)
+            {
+                case WorkItemLink wil when removedLinks.RelatedLinks.Any(r => r.RelatedWorkItemId == wil.TargetId && SameEnd(r.ArtifactLinkType, wil.LinkTypeEnd)):
+                case ExternalLink ext when removedLinks.ExternalLinks.Any(e => string.Equals(e.LinkedArtifactUri, ext.LinkedArtifactUri, StringComparison.OrdinalIgnoreCase)):
+                case Hyperlink hyp when removedLinks.Hyperlinks.Any(h => string.Equals(h.Location, hyp.Location, StringComparison.OrdinalIgnoreCase)):
+                    toRemove.Add(link);
+                    break;
+            }
+        }
+
+        foreach (var link in toRemove)
+            workItem.Links.Remove(link);
+        return toRemove.Count > 0;
+    }
+
+    private bool SameEnd(string artifactLinkType, WorkItemLinkTypeEnd? end)
+    {
+        if (end is null || string.IsNullOrWhiteSpace(artifactLinkType))
+            return false;
+        var named = ResolveLinkEnd(
+            artifactLinkType,
+            name => _store.WorkItemLinkTypes.Contains(name) ? _store.WorkItemLinkTypes[name].ForwardEnd : null,
+            name => _store.WorkItemLinkTypes.LinkTypeEnds.Contains(name) ? _store.WorkItemLinkTypes.LinkTypeEnds[name] : null);
+        return named is not null && named.Id == end.Id;
+    }
+
     /// <inheritdoc/>
     public async Task<ImportedWorkItemResult> CreateFromRevisionAsync(
         string workItemType,
@@ -278,13 +313,19 @@ public sealed class TfsWorkItemTarget : IWorkItemTarget, ITfsWorkItemQuery
         IReadOnlyList<ExternalWorkItemLink> externalLinks,
         IReadOnlyList<HyperlinkWorkItemLink> hyperlinks,
         IReadOnlyList<AttachmentUploadResult> attachmentResults,
+        WorkItemRelations removedLinks,
         CancellationToken ct)
     {
         // TFS Object Model does not support combining fields + links + attachments in a
         // single API call. Delegate to the existing separate methods internally.
         ct.ThrowIfCancellationRequested();
         UpdateFieldsAsync(targetWorkItemId, fields, ct).GetAwaiter().GetResult();
-        AddLinksAsync(targetWorkItemId, relatedLinks, externalLinks, hyperlinks, ct).GetAwaiter().GetResult();
+        // ADR 0037: the links the source dropped are removed in the same save as the adds, before them.
+        var workItem = _store.GetWorkItem(targetWorkItemId);
+        var removed = RemoveLinksFrom(workItem, removedLinks);
+        var added = AddLinksTo(workItem, relatedLinks, externalLinks, hyperlinks);
+        if (removed || added)
+            workItem.Save();
         // Attachment relations are added implicitly by UploadAttachmentAsync for TFS OM
         // (it writes the file and saves the work item directly). At this point the binaries
         // have already been uploaded and attached by the caller via UploadAttachmentAsync,

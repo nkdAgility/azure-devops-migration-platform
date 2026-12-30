@@ -91,6 +91,14 @@ Import uploads an attachment only when it has no recorded mapping, records the m
 - **Proven by:** `test:AttachmentReplayServiceTests.ReplayAsync_UploadsUnmappedAttachment_AndPersistsMapping`, `test:AttachmentReplayServiceTests.ReplayAsync_WhenAttachmentBinaryNotInEnumeratedSet_SkipsUpload`, `test:SqliteIdMapStoreTests.SetAttachmentMappingAsync_ThenGet_ReturnsAttachmentId`
 - **Rules:** R-AGT-029
 
+### B-AGT-039: Import removes links the source dropped
+
+Import records the keys of the links it applied to each item. At each revision it removes, in the same save and before any adds, the recorded links the revision no longer has, then records the revision's keys before the cursor moves. A link import did not add, and the provenance link, are never removed.
+
+- **Proven by:** `test:RevisionFolderProcessorTests.ProcessAsync_ExistingItem_RemovesLinksThatLeftTheSnapshot`, `test:RevisionFolderProcessorTests.ProcessAsync_NewItem_RecordsItsLinksButNotTheProvenanceMarker`
+- **Rules:** R-AGT-029
+- **Source:** ADR-0037
+
 ### B-AGT-039: Force-fresh import keeps the ID map
 
 A force-fresh import deletes the cursor and keeps the ID map.

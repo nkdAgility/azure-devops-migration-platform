@@ -106,6 +106,7 @@ public sealed class ServicesFeaturesDslTests
                 It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<AttachmentUploadResult>>(),
+                It.IsAny<WorkItemRelations>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
         mapping.Verify(t => t.Translate("user@source.com", It.IsAny<IdentityTranslationMap>()), Times.Once);
@@ -136,6 +137,7 @@ public sealed class ServicesFeaturesDslTests
                 It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(),
                 It.IsAny<IReadOnlyList<AttachmentUploadResult>>(),
+                It.IsAny<WorkItemRelations>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
         mapping.Verify(t => t.Translate("someuser@domain.com", It.IsAny<IdentityTranslationMap>()), Times.Once);
@@ -290,6 +292,8 @@ public sealed class ServicesFeaturesDslTests
     {
         var target = new Mock<DevOpsMigrationPlatform.Abstractions.Agent.WorkItems.IWorkItemTarget>(MockBehavior.Strict);
         var idMap = new Mock<IIdMapStore>(MockBehavior.Strict);
+        idMap.Setup(s => s.GetAppliedLinkKeysAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<string>());
+        idMap.Setup(s => s.SetAppliedLinkKeysAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var checkpointing = new Mock<DevOpsMigrationPlatform.Abstractions.Agent.Checkpointing.ICheckpointingService>(MockBehavior.Strict);
         var identityTool = new Mock<IIdentityTranslationTool>(MockBehavior.Strict);
         var package = PackageTestFactory.CreateLooseMock();
@@ -353,7 +357,7 @@ public sealed class ServicesFeaturesDslTests
             .Setup(s => s.GetTargetWorkItemIdAsync(1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(10);
         target
-            .Setup(t => t.ApplyRevisionAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<CancellationToken>()))
+            .Setup(t => t.ApplyRevisionAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<WorkItemField>>(), It.IsAny<IReadOnlyList<RelatedWorkItemLink>>(), It.IsAny<IReadOnlyList<ExternalWorkItemLink>>(), It.IsAny<IReadOnlyList<HyperlinkWorkItemLink>>(), It.IsAny<IReadOnlyList<AttachmentUploadResult>>(), It.IsAny<WorkItemRelations>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         target
             .Setup(t => t.WorkItemExistsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
