@@ -1,5 +1,7 @@
 {
+  "sharedCommit": "db4271f2f1df3c9b5243e006d0229eb317ebce46",
   "docsRoot": "docs/specs",
+  "e2eProof": "pwsh -NoProfile -File .specify/memory/proof.ps1",
   "$comment": "ADMP's Definition of Workflow settings, copied from the nkda-speckit engineering template. WIP limits and stuckAfterMinutes are placeholders until Martin sets them.",
   "validatingBeforeMerge": false,
   "checkInMinutes": 30,
@@ -220,6 +222,10 @@
       "name": "Specified",
       "checks": [
         {
+          "type": "specAgreed",
+          "source": "wkr",
+          "message": "the operator has not approved the spec: no 'Spec agreed:' line with his words (spec-agreed.ps1, or automatic approval where autoApprove covers the type)"
+        },        {
           "type": "slice",
           "name": "Vertical slice",
           "message": "a step in 'Vertical slice' is not a vertical slice: <step>: <the layer missing or empty>. Every step says where a user sees or uses the result (Shows:) and names each of the repo's layers (sliceLayers, if it sets them) or 'not needed: <reason>'."
@@ -325,8 +331,8 @@
         },
         {
           "type": "noOpen",
-          "name": "Decisions for Martin",
-          "message": "'Decisions for Martin' still holds open questions"
+          "name": "Decisions for the operator",
+          "message": "'Decisions for the operator' still holds open questions"
         },
         {
           "type": "noOpenQuestions",
@@ -354,12 +360,12 @@
         },
         {
           "type": "script",
-          "run": "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/docs-check.ps1",
+          "run": "pwsh -NoProfile -File .specify/extensions/workflow-gates/scripts/docs-check.ps1",
           "message": "the docs are not reconciled into the spec root"
         },
         {
           "type": "script",
-          "run": "pwsh -NoProfile -File .specify/extensions/engineering-checks/scripts/done-checks.ps1",
+          "run": "pwsh -NoProfile -File .specify/extensions/workflow-gates/scripts/done-checks.ps1",
           "message": "the build or the tests do not pass"
         }
       ]

@@ -37,7 +37,7 @@ The operator wants to work through the backlog with agents running in parallel g
    - include a five-part completion report.
 
    Every item must also meet the L3 Backlog Item DoD that applies to it.
-4. **Live test environment.** Live tests use the same organisations and Entra ID approach as azure-devops-migration-tools. Projects are named per run (`adpe2e-<issue>-<slot>`), with prefix and organisation guards, and cleanup is scoped to the run. The rules are in `.agents/20-guardrails/workflow/live-test-environment.md`.
+4. **Live test environment.** Live tests run through the shared e2e harness on leased `amte2e-pool` projects.
 5. **Standing authorisation `backlog-automation`.** This is recorded in `.agents/10-contracts/consent-policy.yaml` under the new optional `standing_authorisations` section, and the schema is extended to allow it.
    - **Scope:** only `nkda-backlog-groom-workflow`, `nkda-backlog-deliver-workflow`, `nkda-backlog-item-create` and `nkda-backlog-item-prestart`.
    - **Permitted actions:** create and label issues; commit, push and open a PR for the item being delivered; and enable auto-merge only when an independent verifier's confidence is at least 90% and every completion step passed.

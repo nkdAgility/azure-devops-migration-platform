@@ -19,14 +19,10 @@
       "hasComments": false,
       "hasEmbeddedImages": false,
       "scenarioConfigs": [
-        "scenarios/SystemTest-Simulated-Import-WorkItems-Fixture.json",
-        "scenarios/SystemTest-Live-Import-AzureDevOps-WorkItems-Fixture.json",
-        "scenarios/SystemTest-Live-Import-TFS-WorkItems-Fixture.json"
+        "scenarios/SystemTest-Simulated-Import-WorkItems-Fixture.json"
       ],
       "intendedUse": [
         "QueueCommand simulated import mode happy-path system test",
-        "QueueCommand live import to AzureDevOpsServices system test",
-        "QueueCommand live import to TeamFoundationServer system test",
         "Streaming import unit test without side-effects",
         "Checkpoint resume test (import from scratch)"
       ]

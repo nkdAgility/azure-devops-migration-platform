@@ -259,7 +259,7 @@ Modules, orchestrators and connectors let a blocking exception propagate instead
 
 - **Why:** a swallowed error leaves a half-written target with no record.
 - **Applies to:** system:agent, system:connectors
-- **Checked by:** `test:QueueCommandTests.Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson`
+- **Checked by:** `test:JobPlanOrchestratorTests.ImportAsync_IdentitiesFails_WorkItemsSkipped`
 - **Forbidden:** catch-and-return or log-only handling of a blocking error; a module writing its own errors file.
 - **Source:** ADR-0010
 - **See:** R-AGT-026
@@ -270,7 +270,7 @@ Modules, orchestrators and connectors let a blocking exception propagate instead
 
 - **Why:** one writer avoids races and gives operators one place to look.
 - **Applies to:** `src/DevOpsMigrationPlatform.Infrastructure.Agent/Context/JobPlanOrchestrator.cs`
-- **Checked by:** `test:QueueCommandTests.Queue_Import_ADO_Fixture_FieldMissing_WritesErrorsJson`
+- **Checked by:** `test:JobPlanOrchestratorTests.ImportAsync_IdentitiesFails_WorkItemsSkipped`
 - **Source:** ADR-0010
 - **See:** S-AGT-001/G4
 

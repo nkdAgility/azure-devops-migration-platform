@@ -18,19 +18,6 @@ A token written as `$ENV:NAME` resolves from that environment variable and fails
 
 - **Proven by:** `test:TokenResolverTests.Resolve_EnvVarPrefix_ReturnsEnvVarValue`, `test:TokenResolverTests.Resolve_EnvVarPrefix_UnsetVariable_Throws`, `test:TokenResolverTests.Resolve_LiteralToken_ReturnsSameValue`
 
-### B-PLT-003: System tests take live settings from the environment
-
-System tests read the organisation and token from the environment, fail with a clear message when either is missing, and never echo the token.
-
-- **Proven by:** `test:SystemTestLocalExecutionTests.ValidEnvConfiguration_ConnectivitySucceeds`, `test:SystemTestLocalExecutionTests.MissingEnvVars_FailIfNotConfigured_ThrowsWithClearMessage`, `test:SystemTestCiExecutionTests.CiExecution_LiveExecution_PatNotInConnectivityOutput`
-- **Rules:** R-PLT-016, R-PLT-020
-
-### B-PLT-004: System tests clean up
-
-System tests leave no artefacts after disposal, also when execution throws after setup.
-
-- **Proven by:** `test:SystemTestLocalExecutionTests.ArtifactCleanup_NoArtifactsPersistAfterDisposal`, `test:SystemTestContextTests.CleanupIsAttempted_WhenExecutionThrowsAfterSetup`
-
 ### B-PLT-005: Endpoint options deserialise by registered type
 
 Endpoint options deserialise to the connector type registered for their `type`, matched case-insensitively; an unknown type fails naming the value, and registering one key for two types fails.

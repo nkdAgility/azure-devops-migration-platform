@@ -148,19 +148,18 @@ jobs:
         if: ${{ vars.AZURE_TEST_CLIENT_ID != '' && vars.AZURE_TEST_TENANT_ID != '' }}
         timeout-minutes: 10
         shell: pwsh
-        env:
-          AZDEVOPS_SYSTEM_TEST_ORG: ${{ vars.AZDEVOPS_SYSTEM_TEST_ORG }}
         run: |
-          # An Entra access token is accepted wherever a PAT is, so the live tests use it unchanged.
+          # The live tests read an Entra access token from LIVE_RUN_TOKEN. Real migrations are proven by
+          # the shared e2e scenarios (.specify/memory/proof.ps1), not here.
           # It exists only in this step's process environment: it is never written to GITHUB_ENV, so
           # later steps cannot read it.
           $token = az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
           if ($LASTEXITCODE -ne 0 -or -not $token) { throw 'Could not get an Azure DevOps token for the test app.' }
           Write-Host "::add-mask::$token"
-          $env:AZDEVOPS_SYSTEM_TEST_PAT = $token
+          $env:LIVE_RUN_TOKEN = $token
           ./build.ps1 -Mode SystemTest_Live
           $code = $LASTEXITCODE
-          $env:AZDEVOPS_SYSTEM_TEST_PAT = $null
+          $env:LIVE_RUN_TOKEN = $null
           az logout 2>$null
           exit $code
 
