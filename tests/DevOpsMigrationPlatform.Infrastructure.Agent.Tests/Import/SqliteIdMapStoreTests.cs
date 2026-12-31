@@ -56,6 +56,53 @@ public class SqliteIdMapStoreTests
         await store2.InitializeAsync(CancellationToken.None);
     }
 
+    // ── AppliedLinkKeys_RoundTrip_ReplacesThePreviousSet ──────────────────────
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task AppliedLinkKeys_RoundTrip_ReplacesThePreviousSet()
+    {
+        // #232: the links the import applied are kept per source item and survive a reopen.
+        await using (var store = CreateAndInitialise())
+        {
+            await store.InitializeAsync(CancellationToken.None);
+            Assert.AreEqual(0, (await store.GetAppliedLinkKeysAsync(5, CancellationToken.None)).Count);
+            await store.SetAppliedLinkKeysAsync(5, new[] { "R|System.LinkTypes.Related|202", "H|https://a.example" }, CancellationToken.None);
+            await store.SetAppliedLinkKeysAsync(5, new[] { "H|https://a.example" }, CancellationToken.None);
+        }
+
+        await using var reopened = new SqliteIdMapStore(_tempDbPath);
+        await reopened.InitializeAsync(CancellationToken.None);
+        CollectionAssert.AreEquivalent(new[] { "H|https://a.example" }, System.Linq.Enumerable.ToArray(await reopened.GetAppliedLinkKeysAsync(5, CancellationToken.None)));
+    }
+
+    // ── AppliedLinkKeys_LinkBetweenItems_IsRecordedOnBothEnds ─────────────────
+
+    [TestCategory("CodeTest")]
+    [TestCategory("IntegrationTests")]
+    [TestMethod]
+    public async Task AppliedLinkKeys_LinkBetweenItems_IsRecordedOnBothEnds()
+    {
+        // #232: a link has two ends, so either item's next revision can remove it.
+        await using var store = CreateAndInitialise();
+        await store.InitializeAsync(CancellationToken.None);
+        await store.SetWorkItemMappingAsync(1, 101, CancellationToken.None);
+        await store.SetWorkItemMappingAsync(2, 102, CancellationToken.None);
+        await store.SetAppliedLinkKeysAsync(2, new[] { "H|https://a.example" }, CancellationToken.None);
+
+        await store.SetAppliedLinkKeysAsync(1, new[] { "R|System.LinkTypes.Hierarchy-Forward|102", "R|System.LinkTypes.Related|102" }, CancellationToken.None);
+        CollectionAssert.AreEquivalent(
+            new[] { "H|https://a.example", "R|System.LinkTypes.Hierarchy-Reverse|101", "R|System.LinkTypes.Related|101" },
+            System.Linq.Enumerable.ToArray(await store.GetAppliedLinkKeysAsync(2, CancellationToken.None)));
+
+        await store.SetAppliedLinkKeysAsync(1, new[] { "R|System.LinkTypes.Related|102" }, CancellationToken.None);
+        CollectionAssert.AreEquivalent(
+            new[] { "H|https://a.example", "R|System.LinkTypes.Related|101" },
+            System.Linq.Enumerable.ToArray(await store.GetAppliedLinkKeysAsync(2, CancellationToken.None)),
+            "Dropping the link at one end drops it at the other.");
+    }
+
     // ── GetTargetWorkItemIdAsync_WhenNotMapped_ReturnsNull ────────────────────
 
     [TestCategory("CodeTest")]

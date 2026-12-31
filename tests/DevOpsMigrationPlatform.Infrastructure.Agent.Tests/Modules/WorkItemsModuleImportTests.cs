@@ -627,6 +627,8 @@ public sealed class WorkItemsModuleImportTests
         var idMapStore = new Mock<IIdMapStore>();
         idMapStore.Setup(s => s.CheckIntegrityAsync(It.IsAny<System.Func<int, CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         idMapStore.Setup(s => s.GetLastRevisionIndexAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync((int?)null);
+        idMapStore.Setup(s => s.GetAppliedLinkKeysAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<string>());
+        idMapStore.Setup(s => s.SetAppliedLinkKeysAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var idMapStoreFactory = new Mock<IIdMapStoreFactory>();
         idMapStoreFactory.Setup(f => f.Create(It.IsAny<System.Data.Common.DbConnection>())).Returns(idMapStore.Object);
         var revisionProcessor = new Mock<IWorkItemResolutionProcessor>();

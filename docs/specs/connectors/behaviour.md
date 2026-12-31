@@ -187,3 +187,11 @@ Simulated and Azure DevOps declare the team and comment capabilities; TFS declar
 
 - **Proven by:** `test:ConnectorCapabilityTests.SimulatedAndAzureDevOpsConnectors_DeclareTeamAndCommentCapabilities`, `test:ConnectorCapabilityTests.TfsProvider_AlwaysReturnsFalseForAllFlags`, `test:BoardConfigTeamExtensionTests.Export_WhenTfsConnector_CapabilityAbsent_SkipsExport`, `test:SimulatedBoardAdapterImportTests.Import_WhenCapabilityAbsent_MakesNoTargetCalls`
 - **Seams:** S-CNX-002/G1, S-CNX-002/G2
+
+### B-CNX-027: Every target removes the links a revision names
+
+Each work-item target removes the links named in `ApplyRevisionAsync`'s `removedLinks` in the same save, before any adds. Azure DevOps emits `remove` on `/relations/{index}` (highest index first), TFS removes the matching `Links` entries before its save, and Simulated removes them from its tracked links.
+
+- **Proven by:** `test:SimulatedWorkItemTargetCreateFromRevisionTests.ApplyRevisionAsync_RemovesNamedLinks_AndKeepsTheRest`, `test:SimulatedWorkItemTargetCreateFromRevisionTests.ApplyRevisionAsync_ChildReParented_EndsWithOnlyTheNewParent`, `test:AzureDevOpsWorkItemTargetTests.ApplyRevisionAsync_RemovesNamedLinks_InTheSameSave`
+- **Rules:** R-CON-010
+- **Source:** ADR-0037

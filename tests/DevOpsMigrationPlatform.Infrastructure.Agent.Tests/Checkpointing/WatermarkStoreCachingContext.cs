@@ -72,6 +72,8 @@ public class WatermarkStoreCachingContext
         MockIdMapStore
             .Setup(s => s.InitializeAsync(It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        MockIdMapStore.Setup(s => s.GetAppliedLinkKeysAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<string>());
+        MockIdMapStore.Setup(s => s.SetAppliedLinkKeysAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         MockIdMapStore
             .Setup(s => s.GetLastRevisionIndexAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int id, CancellationToken _) =>

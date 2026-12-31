@@ -64,4 +64,16 @@ public interface IIdMapStore : System.IAsyncDisposable
     /// Used by Stage A duplicate prevention when a mapped target has been deleted.
     /// </summary>
     Task RecordSkippedRevisionAsync(int sourceId, string reason, CancellationToken ct);
+
+    /// <summary>
+    /// Returns the keys of the links import applied to <paramref name="sourceId"/>'s target item
+    /// (ADR 0037), or an empty set if none are recorded.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> GetAppliedLinkKeysAsync(int sourceId, CancellationToken ct);
+
+    /// <summary>
+    /// Replaces, in one transaction, the keys of the links import applied to <paramref name="sourceId"/>'s
+    /// target item (ADR 0037).
+    /// </summary>
+    Task SetAppliedLinkKeysAsync(int sourceId, IReadOnlyCollection<string> keys, CancellationToken ct);
 }

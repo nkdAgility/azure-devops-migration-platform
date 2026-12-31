@@ -35,6 +35,7 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
     private readonly Dictionary<int, Dictionary<string, object?>> _workItems = new();
     private readonly Dictionary<int, List<SimulatedAttachment>> _attachmentsByWorkItem = new();
     private readonly Dictionary<string, byte[]> _embeddedImages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, SimulatedLinks> _linksByWorkItem = new();
 
     public SimulatedWorkItemTarget()
         : this(DefaultKnownWorkItemTypes)
@@ -128,6 +129,8 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
     {
         if (targetWorkItemId <= 0)
             throw new ArgumentOutOfRangeException(nameof(targetWorkItemId));
+        lock (_lock)
+            LinksOf(targetWorkItemId).Add(relatedLinks, externalLinks, hyperlinks);
         return Task.CompletedTask;
     }
 
@@ -165,6 +168,7 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
                 _attachmentsByWorkItem[created.TargetWorkItemId] = stored;
             }
             stored.AddRange(binaries);
+            LinksOf(created.TargetWorkItemId).Add(relatedLinks, externalLinks, hyperlinks);
         }
         // Same deterministic ID as UploadAttachmentAsync gives.
         var createdAttachments = storedPaths
@@ -181,6 +185,7 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
         IReadOnlyList<ExternalWorkItemLink> externalLinks,
         IReadOnlyList<HyperlinkWorkItemLink> hyperlinks,
         IReadOnlyList<AttachmentUploadResult> attachmentResults,
+        WorkItemRelations removedLinks,
         CancellationToken ct)
     {
         if (targetWorkItemId <= 0)
@@ -189,6 +194,11 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
         {
             if (!_workItems.TryGetValue(targetWorkItemId, out var fieldState))
                 throw new InvalidOperationException($"Simulated target work item {targetWorkItemId} does not exist.");
+
+            // ADR 0037: removals first, then adds, in the one save.
+            var links = LinksOf(targetWorkItemId);
+            links.Remove(removedLinks);
+            links.Add(relatedLinks, externalLinks, hyperlinks);
 
             foreach (var field in fields)
             {
@@ -286,7 +296,20 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
     public Task<WorkItemRelations> GetExistingRelationsAsync(
         int targetWorkItemId,
         CancellationToken ct)
-        => Task.FromResult(new WorkItemRelations());
+    {
+        lock (_lock)
+            return Task.FromResult(_linksByWorkItem.TryGetValue(targetWorkItemId, out var links) ? links.Snapshot() : new WorkItemRelations());
+    }
+
+    private SimulatedLinks LinksOf(int targetWorkItemId)
+    {
+        if (!_linksByWorkItem.TryGetValue(targetWorkItemId, out var links))
+        {
+            links = new SimulatedLinks();
+            _linksByWorkItem[targetWorkItemId] = links;
+        }
+        return links;
+    }
 
     /// <inheritdoc/>
     public Task<bool> WorkItemTypeExistsAsync(string workItemType, CancellationToken ct)
@@ -343,4 +366,45 @@ public sealed class SimulatedWorkItemTarget : IWorkItemTarget
     }
 
     private sealed record SimulatedAttachment(string FileName, byte[] Content);
+
+    /// <summary>The links on one simulated work item, one per link type and target.</summary>
+    private sealed class SimulatedLinks
+    {
+        private readonly List<RelatedWorkItemLink> _related = new();
+        private readonly List<ExternalWorkItemLink> _external = new();
+        private readonly List<HyperlinkWorkItemLink> _hyperlinks = new();
+
+        public void Add(IReadOnlyList<RelatedWorkItemLink> related, IReadOnlyList<ExternalWorkItemLink> external, IReadOnlyList<HyperlinkWorkItemLink> hyperlinks)
+        {
+            foreach (var r in related)
+                if (!_related.Exists(e => SameRelated(e, r))) _related.Add(r);
+            foreach (var x in external)
+                if (!_external.Exists(e => SameExternal(e, x))) _external.Add(x);
+            foreach (var h in hyperlinks)
+                if (!_hyperlinks.Exists(e => SameHyperlink(e, h))) _hyperlinks.Add(h);
+        }
+
+        public void Remove(WorkItemRelations removed)
+        {
+            foreach (var r in removed.RelatedLinks) _related.RemoveAll(e => SameRelated(e, r));
+            foreach (var x in removed.ExternalLinks) _external.RemoveAll(e => SameExternal(e, x));
+            foreach (var h in removed.Hyperlinks) _hyperlinks.RemoveAll(e => SameHyperlink(e, h));
+        }
+
+        public WorkItemRelations Snapshot() => new()
+        {
+            RelatedLinks = _related.ToArray(),
+            ExternalLinks = _external.ToArray(),
+            Hyperlinks = _hyperlinks.ToArray()
+        };
+
+        private static bool SameRelated(RelatedWorkItemLink a, RelatedWorkItemLink b)
+            => a.RelatedWorkItemId == b.RelatedWorkItemId && string.Equals(a.ArtifactLinkType, b.ArtifactLinkType, StringComparison.OrdinalIgnoreCase);
+
+        private static bool SameExternal(ExternalWorkItemLink a, ExternalWorkItemLink b)
+            => string.Equals(a.LinkedArtifactUri, b.LinkedArtifactUri, StringComparison.OrdinalIgnoreCase);
+
+        private static bool SameHyperlink(HyperlinkWorkItemLink a, HyperlinkWorkItemLink b)
+            => string.Equals(a.Location, b.Location, StringComparison.OrdinalIgnoreCase);
+    }
 }

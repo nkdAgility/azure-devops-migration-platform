@@ -5,10 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using DevOpsMigrationPlatform.Abstractions;
+using DevOpsMigrationPlatform.Infrastructure.Agent.WorkItems.Revisions;
 using DevOpsMigrationPlatform.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 
@@ -89,6 +91,12 @@ public sealed class SqliteIdMapStore : IIdMapStore
                 recorded_at TEXT    NOT NULL DEFAULT (datetime('now')),
                 PRIMARY KEY (source_id, reason)
             );
+            CREATE TABLE IF NOT EXISTS applied_links (
+                source_id INTEGER NOT NULL,
+                link_key  TEXT    NOT NULL,
+                PRIMARY KEY (source_id, link_key)
+            );
+            CREATE INDEX IF NOT EXISTS ix_work_item_map_target ON work_item_map (target_id);
             """;
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
@@ -240,6 +248,83 @@ public sealed class SqliteIdMapStore : IIdMapStore
         cmd.Parameters.AddWithValue("@sid", sourceId);
         cmd.Parameters.AddWithValue("@reason", reason);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyCollection<string>> GetAppliedLinkKeysAsync(int sourceId, CancellationToken ct)
+    {
+        EnsureInitialized();
+        using var cmd = _connection!.CreateCommand();
+        cmd.CommandText = "SELECT link_key FROM applied_links WHERE source_id = @sid";
+        cmd.Parameters.AddWithValue("@sid", sourceId);
+        var keys = new List<string>();
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            keys.Add(reader.GetString(0));
+        return keys;
+    }
+
+    /// <inheritdoc/>
+    public async Task SetAppliedLinkKeysAsync(int sourceId, IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        EnsureInitialized();
+        // A link between two items has two ends, and either item's revision can add or drop it, so each
+        // change is made to the other item's keys too.
+        var ownTargetId = await GetTargetWorkItemIdAsync(sourceId, ct).ConfigureAwait(false);
+        var previous = await GetAppliedLinkKeysAsync(sourceId, ct).ConfigureAwait(false);
+        using var tx = _connection!.BeginTransaction();
+        if (ownTargetId is not null)
+        {
+            var current = new HashSet<string>(keys, StringComparer.OrdinalIgnoreCase);
+            await ChangeOtherEndsAsync(
+                (SqliteTransaction)tx,
+                "DELETE FROM applied_links WHERE link_key = @key COLLATE NOCASE AND source_id IN (SELECT source_id FROM work_item_map WHERE target_id = @tid)",
+                previous.Where(k => !current.Contains(k)), ownTargetId.Value, ct).ConfigureAwait(false);
+            await ChangeOtherEndsAsync(
+                (SqliteTransaction)tx,
+                "INSERT OR IGNORE INTO applied_links (source_id, link_key) SELECT source_id, @key FROM work_item_map WHERE target_id = @tid",
+                keys, ownTargetId.Value, ct).ConfigureAwait(false);
+        }
+
+        using (var delete = _connection.CreateCommand())
+        {
+            delete.Transaction = (SqliteTransaction)tx;
+            delete.CommandText = "DELETE FROM applied_links WHERE source_id = @sid";
+            delete.Parameters.AddWithValue("@sid", sourceId);
+            await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        using (var insert = _connection.CreateCommand())
+        {
+            insert.Transaction = (SqliteTransaction)tx;
+            insert.CommandText = "INSERT OR IGNORE INTO applied_links (source_id, link_key) VALUES (@sid, @key)";
+            insert.Parameters.AddWithValue("@sid", sourceId);
+            var pKey = insert.Parameters.Add("@key", SqliteType.Text);
+            foreach (var key in keys)
+            {
+                pKey.Value = key;
+                await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+        }
+
+        tx.Commit();
+    }
+
+    /// <summary>Runs <paramref name="sql"/> for the item at the other end of each work item link in <paramref name="keys"/>.</summary>
+    private async Task ChangeOtherEndsAsync(
+        SqliteTransaction tx, string sql, IEnumerable<string> keys, int ownTargetId, CancellationToken ct)
+    {
+        using var cmd = _connection!.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        var pKey = cmd.Parameters.Add("@key", SqliteType.Text);
+        var pTarget = cmd.Parameters.Add("@tid", SqliteType.Integer);
+        foreach (var link in AppliedLinkKeys.ToRelations(keys).RelatedLinks)
+        {
+            pKey.Value = AppliedLinkKeys.OtherEnd(link, ownTargetId);
+            pTarget.Value = link.RelatedWorkItemId;
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc/>

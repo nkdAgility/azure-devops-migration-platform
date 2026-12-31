@@ -23,8 +23,18 @@ if ($Only) {
     if ($unknown) { Write-Error "-Only names scenarios ADMP cannot run: $($unknown -join ', '). Runnable: $($runnable -join ', ')"; exit 1 }
 }
 
+# The workflow's own untracked files, as pr-ready.ps1 lists them: they never reach the build or main. Every other change
+# counts, so an untracked source file still stops the proof.
+$local = '^\?\? "?\.specify/(items/|reviews/|bugs/|workflows/runs/|step-setup\.json|step-baseline\.json)'
+function Get-Uncommitted {
+    $lines = @(git status --porcelain --untracked-files=all)
+    if ($LASTEXITCODE -ne 0) { throw 'git status failed' }
+    @($lines | Where-Object { $_ -notmatch $local })
+}
+
 # The proof is recorded against the commit that was built and run: the checkout must be clean now and still on it at the end.
-if ("$(git status --porcelain)".Trim()) { Write-Error 'the checkout has uncommitted changes: commit them, then run the proof'; exit 1 }
+$dirty = @(Get-Uncommitted)
+if ($dirty) { Write-Error "the checkout has uncommitted changes: commit them, then run the proof`n$($dirty -join "`n")"; exit 1 }
 $tested = "$(git rev-parse HEAD)".Trim()
 
 $build = $env:AMTE2E_BUILD_OUTPUT
@@ -47,7 +57,7 @@ $out = [Collections.Generic.List[string]]::new()
 try { Invoke-E2EScenario @run *>&1 | ForEach-Object { $line = "$_"; $out.Add($line); $line } }
 catch { Write-Error "end-to-end proof failed: $($_.Exception.Message)"; exit 1 }
 
-if ("$(git rev-parse HEAD)".Trim() -ne $tested -or "$(git status --porcelain)".Trim()) { Write-Error "the checkout changed during the proof (it ran on $tested): run the proof again"; exit 1 }
+if ("$(git rev-parse HEAD)".Trim() -ne $tested -or @(Get-Uncommitted)) { Write-Error "the checkout changed during the proof (it ran on $tested): run the proof again"; exit 1 }
 $results = ($out | Select-String -Pattern 'results in (.+)$' | Select-Object -Last 1).Matches.Groups[1].Value
 # Recorded against the commit it ran on: the move to In review, pr-ready.ps1 and merge.ps1 need it for the head.
 & pwsh -NoProfile -File .specify/extensions/workflow-gates/scripts/record-proof.ps1 -Id $Item -Summary "passed: $($ran -join ', '); results in $results"

@@ -76,6 +76,8 @@ public interface IWorkItemTarget
     /// fields, link relations, and attachment relations.
     /// Attachment binaries must already be uploaded via <see cref="UploadAttachmentAsync"/>
     /// before calling this method; <paramref name="attachmentResults"/> carries the resulting URLs.
+    /// <paramref name="removedLinks"/> names links import added earlier that the source revision no
+    /// longer has (ADR 0037); they are removed in the same save, before any adds.
     /// </summary>
     Task ApplyRevisionAsync(
         int targetWorkItemId,
@@ -84,6 +86,7 @@ public interface IWorkItemTarget
         IReadOnlyList<ExternalWorkItemLink> externalLinks,
         IReadOnlyList<HyperlinkWorkItemLink> hyperlinks,
         IReadOnlyList<AttachmentUploadResult> attachmentResults,
+        WorkItemRelations removedLinks,
         CancellationToken ct);
 
     /// <summary>

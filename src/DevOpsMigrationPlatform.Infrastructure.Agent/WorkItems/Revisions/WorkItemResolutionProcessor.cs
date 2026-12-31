@@ -268,7 +268,9 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
 
             // Related links name source work items; the target needs their target IDs. A link to
             // an item not imported yet is made when that item arrives, from its reverse link.
-            var relatedLinks = await MapRelatedLinksAsync(revision.RelatedLinks, ct).ConfigureAwait(false);
+            var relatedLinks = await MapRelatedLinksAsync(revision.RelatedLinks, targetId, ct).ConfigureAwait(false);
+            // ADR 0037: the keys of this revision's source links (never the provenance marker).
+            var currentLinkKeys = AppliedLinkKeys.For(relatedLinks, revision.ExternalLinks, revision.Hyperlinks);
 
             if (targetId is null)
             {
@@ -299,6 +301,9 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
                 var attachmentResults = await replayService.UploadBinariesAsync(
                     revision, folderPath, targetId.Value, ReadPackageBinaryAsync, availableBinaryPaths, ct)
                     .ConfigureAwait(false);
+                // Links import added that this revision no longer has are removed in the same save.
+                var appliedKeys = await _idMapStore.GetAppliedLinkKeysAsync(revision.WorkItemId, ct).ConfigureAwait(false);
+                var removedLinks = AppliedLinkKeys.ToRelations(appliedKeys.Except(currentLinkKeys, StringComparer.OrdinalIgnoreCase));
                 await _target.ApplyRevisionAsync(
                     targetId.Value,
                     fields,
@@ -306,8 +311,12 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
                     revision.ExternalLinks,
                     revision.Hyperlinks,
                     attachmentResults,
+                    removedLinks,
                     ct).ConfigureAwait(false);
             }
+
+            // Record what this revision applied before the cursor moves, so a resume diffs against it.
+            await _idMapStore.SetAppliedLinkKeysAsync(revision.WorkItemId, currentLinkKeys, ct).ConfigureAwait(false);
 
             await WriteCursorAsync(folderPath, CursorStage.AppliedFields, ct).ConfigureAwait(false);
         }
@@ -444,9 +453,12 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
     /// <summary>
     /// The revision's related links with each source ID replaced by its target ID. Links whose
     /// item has no target mapping yet are left out; that item's own revision adds the link.
+    /// So is a link to a child that import has given another parent: a source lists a moved child on
+    /// its new parent's last revision, even one older than the move, and an item can have only one
+    /// parent. The child's own revision makes the move.
     /// </summary>
     private async Task<IReadOnlyList<RelatedWorkItemLink>> MapRelatedLinksAsync(
-        IReadOnlyList<RelatedWorkItemLink> links, CancellationToken ct)
+        IReadOnlyList<RelatedWorkItemLink> links, int? ownTargetId, CancellationToken ct)
     {
         var mapped = new List<RelatedWorkItemLink>(links.Count);
         foreach (var link in links)
@@ -456,6 +468,15 @@ public class WorkItemResolutionProcessor : IWorkItemResolutionProcessor
             {
                 _logger.LogDebug("[WorkItems] Link to source WI {SourceId} waits until that item is imported.", link.RelatedWorkItemId);
                 continue;
+            }
+            if (string.Equals(link.ArtifactLinkType, "System.LinkTypes.Hierarchy-Forward", StringComparison.OrdinalIgnoreCase))
+            {
+                var childKeys = await _idMapStore.GetAppliedLinkKeysAsync(link.RelatedWorkItemId, ct).ConfigureAwait(false);
+                if (AppliedLinkKeys.HasOtherParent(childKeys, ownTargetId))
+                {
+                    _logger.LogDebug("[WorkItems] Link to child source WI {SourceId} waits until that item moves to this parent.", link.RelatedWorkItemId);
+                    continue;
+                }
             }
             mapped.Add(link with { RelatedWorkItemId = targetId.Value });
         }

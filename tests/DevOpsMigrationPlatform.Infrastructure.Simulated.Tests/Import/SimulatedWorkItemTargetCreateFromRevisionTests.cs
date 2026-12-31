@@ -83,4 +83,73 @@ public class SimulatedWorkItemTargetCreateFromRevisionTests
         Assert.AreEqual("rev0/a.png", result.CreatedAttachments.Single().RelativePath);
         Assert.AreEqual($"simulated://{result.TargetWorkItemId}/a.png", result.CreatedAttachments[0].AttachmentId);
     }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    [TestMethod]
+    public async Task ApplyRevisionAsync_RemovesNamedLinks_AndKeepsTheRest()
+    {
+        // #232, R-AGT-029: the Simulated target records links, and a revision removes the ones named.
+        var target = new SimulatedWorkItemTarget();
+        var created = await target.CreateFromRevisionAsync(
+            "Task",
+            [new WorkItemField { ReferenceName = "System.Title", Value = "links" }],
+            [new RelatedWorkItemLink { ArtifactLinkType = "System.LinkTypes.Related", RelatedWorkItemId = 202 }],
+            [new ExternalWorkItemLink { ArtifactLinkType = "ArtifactLink", LinkedArtifactUri = "vstfs:///Git/Commit/x" }],
+            [new HyperlinkWorkItemLink { ArtifactLinkType = "Hyperlink", Location = "https://keep.example" }, new HyperlinkWorkItemLink { ArtifactLinkType = "Hyperlink", Location = "https://gone.example" }],
+            [],
+            CancellationToken.None);
+
+        await target.ApplyRevisionAsync(
+            created.TargetWorkItemId, [], [], [], [], [],
+            new WorkItemRelations
+            {
+                RelatedLinks = [new RelatedWorkItemLink { ArtifactLinkType = "System.LinkTypes.Related", RelatedWorkItemId = 202 }],
+                Hyperlinks = [new HyperlinkWorkItemLink { Location = "https://gone.example" }]
+            },
+            CancellationToken.None);
+
+        var links = await target.GetExistingRelationsAsync(created.TargetWorkItemId, CancellationToken.None);
+        Assert.AreEqual(0, links.RelatedLinks.Count);
+        Assert.AreEqual("vstfs:///Git/Commit/x", links.ExternalLinks.Single().LinkedArtifactUri);
+        Assert.AreEqual("https://keep.example", links.Hyperlinks.Single().Location);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    [TestMethod]
+    public async Task ApplyRevisionAsync_LinkRemovedThenReAdded_EndsWithTheLink()
+    {
+        // #232: a link the source dropped and later restored is back on the target.
+        var target = new SimulatedWorkItemTarget();
+        var related = new RelatedWorkItemLink { ArtifactLinkType = "System.LinkTypes.Related", RelatedWorkItemId = 202 };
+        var created = await target.CreateFromRevisionAsync("Task", [], [related], [], [], [], CancellationToken.None);
+
+        await target.ApplyRevisionAsync(created.TargetWorkItemId, [], [], [], [], [], new WorkItemRelations { RelatedLinks = [related] }, CancellationToken.None);
+        Assert.AreEqual(0, (await target.GetExistingRelationsAsync(created.TargetWorkItemId, CancellationToken.None)).RelatedLinks.Count);
+
+        await target.ApplyRevisionAsync(created.TargetWorkItemId, [], [related], [], [], [], new WorkItemRelations(), CancellationToken.None);
+        Assert.AreEqual(202, (await target.GetExistingRelationsAsync(created.TargetWorkItemId, CancellationToken.None)).RelatedLinks.Single().RelatedWorkItemId);
+    }
+
+    [TestCategory("CodeTest")]
+    [TestCategory("UnitTests")]
+    [TestMethod]
+    public async Task ApplyRevisionAsync_ChildReParented_EndsWithOnlyTheNewParent()
+    {
+        // #232: moving a child from P1 to P2 removes the P1 parent link in the same save that adds P2.
+        const string parent = "System.LinkTypes.Hierarchy-Reverse";
+        var target = new SimulatedWorkItemTarget();
+        var created = await target.CreateFromRevisionAsync(
+            "Task", [], [new RelatedWorkItemLink { ArtifactLinkType = parent, RelatedWorkItemId = 1 }], [], [], [], CancellationToken.None);
+
+        await target.ApplyRevisionAsync(
+            created.TargetWorkItemId, [],
+            [new RelatedWorkItemLink { ArtifactLinkType = parent, RelatedWorkItemId = 2 }], [], [], [],
+            new WorkItemRelations { RelatedLinks = [new RelatedWorkItemLink { ArtifactLinkType = parent, RelatedWorkItemId = 1 }] },
+            CancellationToken.None);
+
+        var links = await target.GetExistingRelationsAsync(created.TargetWorkItemId, CancellationToken.None);
+        Assert.AreEqual(2, links.RelatedLinks.Single().RelatedWorkItemId);
+    }
 }

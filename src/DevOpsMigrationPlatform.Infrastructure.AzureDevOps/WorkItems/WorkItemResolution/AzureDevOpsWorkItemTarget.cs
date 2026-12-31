@@ -253,6 +253,7 @@ internal sealed class AzureDevOpsWorkItemTarget : IWorkItemTarget, IDisposable
         IReadOnlyList<ExternalWorkItemLink> externalLinks,
         IReadOnlyList<HyperlinkWorkItemLink> hyperlinks,
         IReadOnlyList<AttachmentUploadResult> attachmentResults,
+        WorkItemRelations removedLinks,
         CancellationToken ct)
     {
         ThrowIfDisposed();
@@ -264,11 +265,51 @@ internal sealed class AzureDevOpsWorkItemTarget : IWorkItemTarget, IDisposable
             .ConfigureAwait(false);
         var setOnTarget = new HashSet<string>(current.Fields?.Keys ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         var patch = BuildFieldPatch(fields, Operation.Add, fieldsSetOnTarget: setOnTarget);
-        AddRelationOperations(patch, relatedLinks, externalLinks, hyperlinks, attachmentResults, ReadRelations(current));
+        // ADR 0037: remove the links the source dropped in the same patch, before the adds.
+        var kept = AddRemoveOperations(patch, current.Relations, removedLinks);
+        AddRelationOperations(patch, relatedLinks, externalLinks, hyperlinks, attachmentResults, ReadRelations(new WorkItem { Relations = kept }));
 
         await _witClient
             .UpdateWorkItemAsync(patch, targetWorkItemId, bypassRules: true, cancellationToken: ct)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Adds a <c>remove</c> operation for each relation on the item that <paramref name="removedLinks"/>
+    /// names, highest index first so the earlier indexes stay valid, and returns the relations kept.
+    /// </summary>
+    private static IList<WorkItemRelation> AddRemoveOperations(
+        JsonPatchDocument patch,
+        IList<WorkItemRelation>? relations,
+        WorkItemRelations removedLinks)
+    {
+        relations ??= new List<WorkItemRelation>();
+        var removeAt = new List<int>();
+        for (var i = 0; i < relations.Count; i++)
+        {
+            if (IsRemoved(relations[i], removedLinks))
+                removeAt.Add(i);
+        }
+
+        for (var n = removeAt.Count - 1; n >= 0; n--)
+        {
+            patch.Add(new JsonPatchOperation { Operation = Operation.Remove, Path = $"/relations/{removeAt[n]}" });
+        }
+
+        return relations.Where((_, i) => !removeAt.Contains(i)).ToList();
+    }
+
+    private static bool IsRemoved(WorkItemRelation relation, WorkItemRelations removedLinks)
+    {
+        var url = relation.Url ?? string.Empty;
+        if (string.Equals(relation.Rel, "Hyperlink", StringComparison.OrdinalIgnoreCase))
+            return removedLinks.Hyperlinks.Any(h => string.Equals(h.Location, url, StringComparison.OrdinalIgnoreCase));
+        if (string.Equals(relation.Rel, "ArtifactLink", StringComparison.OrdinalIgnoreCase))
+            return removedLinks.ExternalLinks.Any(e => string.Equals(e.LinkedArtifactUri, url, StringComparison.OrdinalIgnoreCase));
+        if (!int.TryParse(url.Split('/').LastOrDefault(), out var relatedId))
+            return false;
+        return removedLinks.RelatedLinks.Any(r =>
+            r.RelatedWorkItemId == relatedId && string.Equals(r.ArtifactLinkType, relation.Rel, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
